@@ -133,6 +133,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .status-legend .status-note { color: #777; margin-left: auto; }
 .status-symbol { box-sizing: border-box; width: 13px; height: 13px; border: 1.3px solid #202020; border-radius: 50%; display: inline-block; }
 .status-symbol.observed { outline: 1.3px solid #202020; outline-offset: 2px; }
+.status-symbol.emerging { border-width: .65px; outline: .65px solid #202020; outline-offset: 2px; }
 .status-symbol.anticipated { border-style: dashed; }
 .canvas-wrap, .graph-area { background: #fff; }
 .canvas-wrap .legend { background: #fff; }
@@ -158,6 +159,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .d3-viewport .node.selected .main-circle { stroke: #333; stroke-width: 2; }
 .d3-viewport .node.response.selected .main-circle { stroke: #c21870; }
 .d3-viewport .node.selected .inner-circle { stroke: none; }
+.d3-viewport .node.condition.emerging .main-circle,
+.d3-viewport .node.condition.emerging .inner-circle { stroke-width: .65; }
+.d3-viewport .node.condition.emerging.selected .inner-circle { stroke: #202020; }
 .d3-viewport .node.condition.selected .node-label,
 .graphviz-layer g.node.condition.selected > text { fill: #d32f2f !important; }
 .d3-viewport .node.root.selected .main-circle,
