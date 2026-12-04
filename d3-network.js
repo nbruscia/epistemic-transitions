@@ -130,6 +130,7 @@
         .classed('selected',d=>d.id===selected)
         .classed('root',d=>d.type==='transformation')
         .classed('idea',d=>d.type!=='transformation')
+        .classed('condition',d=>d.type==='condition')
         .classed('response',d=>d.type==='response');
       nodeSelection.select('.main-circle').attr('r',d=>d.type==='transformation'?42:20)
         .attr('fill',d=>palette[d.type]).attr('stroke',d=>d.type==='response'?actionColor:'#202020')
