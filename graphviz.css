@@ -145,8 +145,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .d3-viewport .edge { transition: opacity .18s ease; }
 .d3-viewport .node.focus-dim { opacity: .55; }
 .d3-viewport .edge.focus-dim { opacity: .20; }
-.d3-viewport .edge { stroke: #777; stroke-width: 1; opacity: .63; }
-.d3-viewport.transition-detail .edge.domain-transition:not(.focus-linked) { stroke: #888; stroke-width: .65; }
+.d3-viewport .edge { stroke: #888; stroke-width: .65; opacity: .63; }
 .d3-viewport .edge.focus-linked { stroke: #202020; stroke-width: 1.8; opacity: 1; }
 .d3-viewport .edge.response-link,
 .d3-viewport .edge.response-link.focus-linked { stroke: #c21870; stroke-width: 1.8; opacity: .88; }
