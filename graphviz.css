@@ -176,3 +176,10 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .graphviz-layer { padding: 8px; }
   .toolbar .toggle { flex-wrap: wrap; }
 }
+
+/* Orbital keeps positions fixed while focus reveals shared membership. */
+.d3-viewport.orbital .edge.focus-dim { opacity: .06; }
+.d3-viewport.orbital .node.focus-dim { opacity: .25; }
+.toolbar .toggle { flex-wrap: wrap; }
+
+.d3-viewport.orbital.has-selection .node.condition:not(.focus-dim) .node-label { fill: #d32f2f; }
