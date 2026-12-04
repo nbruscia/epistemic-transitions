@@ -72,11 +72,13 @@
       this.simulation.force('link').strength(this.mode==='structured'?.08:.35);
     }
 
-    update(data, mode, selected) {
+    update(data, mode, selected, transitionDetail=false) {
+      this.transitionDetail=transitionDetail;
+      this.viewport.classed('transition-detail',transitionDetail);
       this.selected=selected;
       this.applyFocus();
       const edgeKey=e=>`${e.id||''}:${e.from}:${e.to}`;
-      const signature=mode+'|'+data.nodes.map(n=>`${n.id}:${n.label}:${n.type}:${n.status}:${n.reinforcements||0}:${n.questions||0}`).join('|')+'|'+data.edges.map(edgeKey).join('|');
+      const signature=mode+'|'+transitionDetail+'|'+data.nodes.map(n=>`${n.id}:${n.label}:${n.type}:${n.status}:${n.reinforcements||0}:${n.questions||0}`).join('|')+'|'+data.edges.map(edgeKey).join('|');
       if(signature===this.signature)return;
       const changedMode=this.mode!==mode;
       this.signature=signature;this.mode=mode;
@@ -91,6 +93,10 @@
       const edgeSelection=this.linksLayer.selectAll('line.edge').data(edges,d=>d.id)
         .join(enter=>enter.append('line').attr('class','edge'),update=>update,exit=>exit.remove())
         .classed('secondary',d=>d.secondary)
+        .classed('domain-transition',d=>{
+          const types=[d.source,d.target].map(endpoint=>this.nodesById.get(endpoint.id||endpoint)?.type);
+          return types.includes('transformation')&&types.includes('condition');
+        })
         .classed('response-link',d=>[d.source,d.target].some(endpoint=>this.nodesById.get(endpoint.id||endpoint)?.type==='response'));
       const nodeSelection=this.nodesLayer.selectAll('g.node').data(nodes,d=>d.id).join(
         enter=>{
@@ -100,6 +106,7 @@
             .on('keydown',(event,d)=>{if(event.key==='Enter'){event.preventDefault();this.onSelect(d.id);}});
           g.append('circle').attr('class','main-circle');
           g.append('circle').attr('class','inner-circle');
+          g.append('rect').attr('class','transition-label-background').attr('pointer-events','none');
           g.append('text').attr('class','node-label');
           for(const kind of ['reinforcement','question']){
             const marker=g.append('g').attr('class','reaction-marker '+kind).attr('pointer-events','none');
@@ -132,8 +139,22 @@
         .attr('r',d=>d.type==='condition'&&d.status==='observed'?16:0)
         .attr('fill','none').attr('stroke','#202020')
         .attr('stroke-width',1.3);
+      const showTransitionDetail=this.transitionDetail;
       nodeSelection.select('.node-label').each(function(d){
         const text=d3.select(this);text.selectAll('*').remove();
+        if(showTransitionDetail&&d.type==='condition'){
+          text.attr('y',null).attr('fill','#202020').text(null);
+          // Measure actual glyph widths, retaining the complete title.
+          let line=text.append('tspan').attr('x',0).attr('y',40),words=[];
+          for(const word of d.label.split(/\s+/).filter(Boolean)){
+            words.push(word);line.text(words.join(' '));
+            if(words.length>1&&line.node().getComputedTextLength()>140){
+              words.pop();line.text(words.join(' '));
+              words=[word];line=text.append('tspan').attr('x',0).attr('dy',12).text(word);
+            }
+          }
+          return;
+        }
         if(d.type!=='transformation'){
           text.attr('y',40).attr('fill','#202020').text(d.label.length>29?d.label.slice(0,28)+'…':d.label);return;
         }
@@ -143,6 +164,15 @@
         if(current)lines.push(current);
         lines.slice(0,3).forEach((line,i)=>text.append('tspan').attr('x',0).attr('y',(i-(Math.min(lines.length,3)-1)/2)*12+4).text(line));
       });
+      nodeSelection.select('.transition-label-background')
+        .attr('display',d=>showTransitionDetail&&d.type==='condition'?null:'none')
+        .attr('fill','#fff').attr('fill-opacity',.5).attr('stroke','none')
+        .each(function(d){
+          if(!showTransitionDetail||d.type!=='condition')return;
+          const box=this.parentNode.querySelector('.node-label').getBBox();
+          d3.select(this).attr('x',box.x-4).attr('y',box.y-2)
+            .attr('width',box.width+8).attr('height',box.height+4);
+        });
       nodeSelection.select('.reaction-marker.reinforcement')
         .attr('display',d=>d.reinforcements?'':'none')
         .attr('transform',d=>`translate(${d.type==='transformation'?33:18},${d.type==='transformation'?-33:-18})`)
