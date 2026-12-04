@@ -157,7 +157,7 @@
       graphvizRenderer.update(graph,mode,selected);return;
     }
     graphvizRenderer?.hide();svg.style.display='block';
-    if(d3Renderer){d3Renderer.update(graph,'organic',selected,visibility==='transitions'&&statusFilter==='all');return;}
+    if(d3Renderer){d3Renderer.update(graph,'organic',selected,visibility==='transitions');return;}
     const{w,h}=measure();svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.replaceChildren();
     data.edges.forEach(e=>{const a=positions[e.from],b=positions[e.to];if(a&&b)svg.append(shape('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'edge'+(e.secondary?' secondary':'')}));});
     data.nodes.forEach(n=>{const p=positions[n.id];if(!p)return;const root=n.type==='transformation',r=root?35:24;
