@@ -44,6 +44,7 @@
     resize() {
       const{w,h}=this.dimensions();this.width=w;this.height=h;
       this.svg.attr('viewBox',`0 0 ${w} ${h}`);
+      if(this.mode==='orbital'){this.placeOrbital();this.tick();this.fitOrbital();return;}
       this.installForces();this.simulation.alpha(.3).restart();
     }
 
@@ -72,13 +73,15 @@
       this.simulation.force('link').strength(this.mode==='structured'?.08:.35);
     }
 
-    update(data, mode, selected, transitionDetail=false) {
+    update(data, mode, selected, transitionDetail=false, fullData=data) {
+      this.orbitalData=fullData;
+      this.viewport.classed('orbital',mode==='orbital');
       this.transitionDetail=transitionDetail;
       this.viewport.classed('transition-detail',transitionDetail);
       this.selected=selected;
       this.applyFocus();
       const edgeKey=e=>`${e.id||''}:${e.from}:${e.to}`;
-      const signature=mode+'|'+transitionDetail+'|'+data.nodes.map(n=>`${n.id}:${n.label}:${n.type}:${n.status}:${n.reinforcements||0}:${n.questions||0}`).join('|')+'|'+data.edges.map(edgeKey).join('|');
+      const signature=(mode==='orbital'?JSON.stringify(fullData.nodes.map(n=>[n.id,n.type]))+JSON.stringify(fullData.edges):'')+mode+'|'+transitionDetail+'|'+data.nodes.map(n=>`${n.id}:${n.label}:${n.type}:${n.status}:${n.reinforcements||0}:${n.questions||0}`).join('|')+'|'+data.edges.map(edgeKey).join('|');
       if(signature===this.signature)return;
       const changedMode=this.mode!==mode;
       this.signature=signature;this.mode=mode;
@@ -113,7 +116,7 @@
             marker.append('circle').attr('r',9);
             marker.append('text').attr('dy','3.5').attr('text-anchor','middle');
           }
-          g.call(d3.drag()
+          g.call(d3.drag().filter(event=>this.mode!=='orbital'&&!event.button)
             .on('start',(event,d)=>{this.onSelect(d.id);if(!event.active)this.simulation.alphaTarget(.25).restart();d.fx=d.x;d.fy=d.y;})
             .on('drag',(event,d)=>{d.fx=event.x;d.fy=event.y;})
             .on('end',(event,d)=>{
@@ -143,7 +146,7 @@
         .attr('stroke-width',1.3);
       const showTransitionDetail=this.transitionDetail;
       nodeSelection.select('.node-label').each(function(d){
-        const text=d3.select(this);text.selectAll('*').remove();
+        const text=d3.select(this);text.attr('transform',null).style('text-anchor',null);text.selectAll('*').remove();
         if(showTransitionDetail&&d.type==='condition'){
           text.attr('y',null).attr('fill','#202020').text(null);
           // Measure actual glyph widths, retaining the complete title.
@@ -167,6 +170,7 @@
         lines.slice(0,3).forEach((line,i)=>text.append('tspan').attr('x',0).attr('y',(i-(Math.min(lines.length,3)-1)/2)*12+4).text(line));
       });
       nodeSelection.select('.transition-label-background')
+        .attr('transform',null)
         .attr('display',d=>showTransitionDetail&&d.type==='condition'?null:'none')
         .attr('fill','#fff').attr('fill-opacity',.75).attr('stroke','none')
         .attr('rx',4).attr('ry',4)
@@ -188,7 +192,13 @@
       this.simulation.nodes(nodes);
       this.simulation.force('link').links(edges);
       this.installForces();
-      this.simulation.alpha(.9).restart();
+      if(mode==='orbital'){
+        this.simulation.stop();this.placeOrbital();this.positionOrbitalLabels();
+        if(changedMode)this.fitOrbital();
+      }else{
+        if(changedMode)this.svg.call(this.zoom.transform,d3.zoomIdentity);
+        this.simulation.alpha(.9).restart();
+      }
       this.applyFocus();
       this.tick();
     }
@@ -196,6 +206,7 @@
     applyFocus(){
       if(!this.nodeSelection)return;
       const id=this.selected;
+      this.viewport.classed('has-selection',Boolean(id));
       const linked=new Set(id?[id]:[]);
       if(id)for(const edge of this.simulation.force('link').links()){
         const from=edge.source?.id||edge.source,to=edge.target?.id||edge.target;
@@ -218,7 +229,63 @@
       if(this.nodeSelection)this.nodeSelection.attr('transform',d=>`translate(${d.x||0} ${d.y||0})`);
     }
 
+    // Compute slots from the full graph so status filters leave gaps rather
+    // than moving the remaining Transitions. Selection never changes slots.
+    placeOrbital() {
+      const all=this.orbitalData;
+      if(!all)return;
+      const roots=all.nodes.filter(n=>n.type==='transformation').sort((a,b)=>a.id.localeCompare(b.id));
+      const rootAngles=new Map(roots.map((n,i)=>[n.id,i*2*Math.PI/Math.max(roots.length,1)-Math.PI/2]));
+      const neighbors=new Map(all.nodes.map(n=>[n.id,[]]));
+      for(const e of all.edges){
+        if(rootAngles.has(e.from))neighbors.get(e.to)?.push(rootAngles.get(e.from));
+        if(rootAngles.has(e.to))neighbors.get(e.from)?.push(rootAngles.get(e.to));
+      }
+      const angle=n=>{
+        const aa=[...new Set(neighbors.get(n.id)||[])].sort((a,b)=>a-b);
+        const t=aa.length?Math.atan2(aa.reduce((s,v)=>s+Math.sin(v),0),aa.reduce((s,v)=>s+Math.cos(v),0)):Math.PI;
+        return (t+Math.PI/2+2*Math.PI)%(2*Math.PI);
+      };
+      const outer=all.nodes.filter(n=>n.type!=='transformation').sort((a,b)=>angle(a)-angle(b)||a.id.localeCompare(b.id));
+      const radius=Math.max(320,Math.ceil(outer.length/2)*28);
+      this.orbitalRadius=radius;
+      const slots=new Map();
+      roots.forEach(n=>{const t=rootAngles.get(n.id);slots.set(n.id,{x:Math.cos(t)*145,y:Math.sin(t)*145});});
+      // Even vertical spacing on each semicircle gives horizontal labels room.
+      const leftCount=Math.ceil(outer.length/2),rightCount=outer.length-leftCount;
+      outer.forEach((n,i)=>{
+        const left=i>=leftCount,count=left?rightCount:leftCount,j=left?i-leftCount:i;
+        const y=radius*((j+.5)/Math.max(count,1)*2-1)*(left?-1:1);
+        const x=(left?-1:1)*Math.sqrt(Math.max(0,radius*radius-y*y));
+        slots.set(n.id,{x,y});
+      });
+      for(const n of this.simulation.nodes()){
+        const p=slots.get(n.id);if(!p)continue;
+        n.x=this.width/2+p.x;n.y=this.height/2+p.y;n.fx=n.x;n.fy=n.y;n.vx=0;n.vy=0;
+      }
+    }
+
+    positionOrbitalLabels(){
+      const center=this.width/2;
+      this.nodeSelection.filter(d=>d.type!=='transformation').each(function(d){
+        const group=d3.select(this),left=d.x<center;
+        const label=group.select('.node-label');
+        label.attr('transform',`translate(${left?-28:28},-36)`).style('text-anchor',left?'end':'start');
+        const box=label.node().getBBox();
+        group.select('.transition-label-background')
+          .attr('transform',`translate(${left?-28:28},-36)`)
+          .attr('x',box.x-4).attr('y',box.y-2).attr('width',box.width+8).attr('height',box.height+4);
+      });
+    }
+
+    fitOrbital(){
+      const r=this.orbitalRadius||320;
+      const k=Math.min(1,this.width/(2*r+340),this.height/(2*r+100));
+      this.svg.call(this.zoom.transform,d3.zoomIdentity.translate(this.width/2*(1-k),this.height/2*(1-k)).scale(k));
+    }
+
     reset() {
+      if(this.mode==='orbital'){this.placeOrbital();this.tick();this.fitOrbital();return;}
       this.simulation.nodes().forEach(n=>{n.fx=null;n.fy=null;});
       this.svg.transition().duration(350).call(this.zoom.transform,d3.zoomIdentity);
       this.simulation.alpha(.85).restart();
