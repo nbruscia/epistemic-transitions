@@ -166,7 +166,8 @@
       });
       nodeSelection.select('.transition-label-background')
         .attr('display',d=>showTransitionDetail&&d.type==='condition'?null:'none')
-        .attr('fill','#fff').attr('fill-opacity',.5).attr('stroke','none')
+        .attr('fill','#fff').attr('fill-opacity',.75).attr('stroke','none')
+        .attr('rx',4).attr('ry',4)
         .each(function(d){
           if(!showTransitionDetail||d.type!=='condition')return;
           const box=this.parentNode.querySelector('.node-label').getBBox();
