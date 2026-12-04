@@ -158,6 +158,12 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .d3-viewport .node.selected .main-circle { stroke: #333; stroke-width: 2; }
 .d3-viewport .node.response.selected .main-circle { stroke: #c21870; }
 .d3-viewport .node.selected .inner-circle { stroke: none; }
+.d3-viewport .node.condition.selected .node-label,
+.graphviz-layer g.node.condition.selected > text { fill: #d32f2f !important; }
+.d3-viewport .node.root.selected .main-circle,
+.graphviz-layer g.node.transformation.selected > ellipse,
+.graphviz-layer g.node.transformation.selected > polygon,
+.graphviz-layer g.node.transformation.selected > path { stroke: #d32f2f; }
 .canvas-wrap .legend span:nth-child(1) .dot { background: #202020 !important; }
 .canvas-wrap .legend span:nth-child(2) .dot { background: #fff !important; border: 1px solid #202020; }
 .canvas-wrap .legend span:nth-child(3) .dot { background: #fff !important; border: 1px dashed #202020; }
