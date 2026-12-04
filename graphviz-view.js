@@ -56,7 +56,7 @@
         `${directed?'digraph':'graph'} EpistemicTransitions {`,
         'graph [bgcolor="transparent", pad="0.30", nodesep="0.44", ranksep="0.90", overlap="false", outputorder="edgesfirst", splines="true", rankdir="LR"];',
         'node [shape="circle", style="filled", fontname="Arial", fontsize="11", penwidth="1.25", margin="0.10,0.10", color="#202020"];',
-        'edge [color="#777777", penwidth="0.85", arrowsize="0.50"];'
+        'edge [color="#888888", penwidth="0.65", arrowsize="0.50"];'
       ];
       if(engine==='twopi')lines.push('graph [root="t1", ranksep="1.7"];');
       if(engine==='sfdp')lines.push('graph [K="1.1", repulsiveforce="1.5", overlap="prism"];');
