@@ -24,7 +24,11 @@
         .velocityDecay(.42)
         .alphaDecay(.045)
         .on('tick',()=>this.tick());
-      this.zoom=d3.zoom().scaleExtent([.35,3.4]).on('zoom',event=>this.viewport.attr('transform',event.transform));
+      this.zoom=d3.zoom()
+        // Wheel zoom works everywhere; node presses belong to node dragging.
+        .filter(event=>(!event.ctrlKey||event.type==='wheel')&&!event.button&&
+          (event.type==='wheel'||!event.target.closest('g.node')))
+        .scaleExtent([.35,3.4]).on('zoom',event=>this.viewport.attr('transform',event.transform));
       this.svg.call(this.zoom).on('dblclick.zoom',null);
       // A click anywhere outside a node clears the focus, restoring the
       // original network contrast. Node clicks retain their own selection.
@@ -105,7 +109,8 @@
         enter=>{
           const g=enter.append('g').attr('class',d=>'node '+(d.type==='transformation'?'root':'idea'))
             .attr('role','button').attr('tabindex',0)
-            .on('pointerdown',(event,d)=>{event.stopPropagation();this.onSelect(d.id);})
+            // Let D3 capture the press before selection raises/reorders the node.
+            .on('click',(event,d)=>{event.stopPropagation();this.onSelect(d.id);})
             .on('keydown',(event,d)=>{if(event.key==='Enter'){event.preventDefault();this.onSelect(d.id);}});
           g.append('circle').attr('class','main-circle');
           g.append('circle').attr('class','inner-circle');
