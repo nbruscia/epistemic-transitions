@@ -75,6 +75,7 @@
         if(!root){attrs.push('fixedsize="true"',`xlabel=${quoteLabel(label)}`);}
         if(node.type==='condition'){
           if(node.status==='observed')attrs.push('peripheries="2"');
+          if(node.status==='emerging')attrs.push('peripheries="2"','penwidth="0.65"');
           if(node.status==='anticipated')attrs.push('style="filled,dashed"');
         }
         if(node.type==='implication')attrs.push('style="filled,dashed"');
@@ -101,6 +102,7 @@
         const nodeId=title?.textContent;
         group.classList.toggle('selected',Boolean(id&&nodeId===id));
         group.classList.toggle('focus-dim',Boolean(id&&!linked.has(nodeId)));
+        if(id&&nodeId===id)group.parentNode.appendChild(group);
       });
       this.layer.querySelectorAll('g.edge').forEach(group=>{
         const title=group.querySelector('title')?.textContent||'';
