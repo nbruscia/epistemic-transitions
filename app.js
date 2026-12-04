@@ -152,12 +152,12 @@
   function shape(tag,attrs={},text){const element=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(attrs))element.setAttribute(k,v);if(text!==undefined)element.textContent=text;return element;}
   function draw(){
     const graph=visibleGraph();
-    if(mode!=='organic'&&graphvizRenderer){
+    if(!['organic','orbital'].includes(mode)&&graphvizRenderer){
       svg.style.display='none';d3Renderer?.simulation.stop();graphvizRenderer.show();
       graphvizRenderer.update(graph,mode,selected);return;
     }
     graphvizRenderer?.hide();svg.style.display='block';
-    if(d3Renderer){d3Renderer.update(graph,'organic',selected,visibility==='transitions');return;}
+    if(d3Renderer){d3Renderer.update(graph,mode,selected,visibility==='transitions'||mode==='orbital',data);return;}
     const{w,h}=measure();svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.replaceChildren();
     data.edges.forEach(e=>{const a=positions[e.from],b=positions[e.to];if(a&&b)svg.append(shape('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'edge'+(e.secondary?' secondary':'')}));});
     data.nodes.forEach(n=>{const p=positions[n.id];if(!p)return;const root=n.type==='transformation',r=root?35:24;
@@ -222,8 +222,8 @@
     if(data.edges.some(e=>(e.from===from&&e.to===to)||(e.from===to&&e.to===from)))return alert('These nodes are already connected.');
     try{if(shared)await shared.addEdge(from,to);else{local.edges.push({from,to,secondary:true});saveLocal();refresh();}}catch(err){alert('Connection was not saved: '+err.message);}
   });
-  const modes=[['organic','Dynamic','Dynamic network'],['structured','Hierarchy','Hierarchical interpretation'],['clustered','Clustered','Clustered interpretation']];
-  const modeMap={organic:'organic',structured:'dot',clustered:'sfdp'};
+  const modes=[['organic','Dynamic','Dynamic network'],['orbital','Orbital','Orbital network'],['structured','Hierarchy','Hierarchical interpretation'],['clustered','Clustered','Clustered interpretation']];
+  const modeMap={organic:'organic',orbital:'orbital',structured:'dot',clustered:'sfdp'};
   const toggle=document.querySelector('.toggle');
   const statusLegend=document.createElement('div');statusLegend.className='status-legend';
   statusLegend.innerHTML='<span><i class="status-symbol observed"></i>Observed</span><span><i class="status-symbol emerging"></i>Emerging</span><span><i class="status-symbol anticipated"></i>Anticipated</span><span class="status-note">Transition statuses are provisional</span>';
@@ -234,6 +234,7 @@
   $('visibility-filter').addEventListener('change',e=>{visibility=e.target.value;refresh();});
   $('status-filter').addEventListener('change',e=>{statusFilter=e.target.value;refresh();});
   $('structured').textContent='Hierarchy';
+  const orbitalButton=document.createElement('button');orbitalButton.id='orbital';orbitalButton.textContent='Orbital';$('organic').after(orbitalButton);
   const clusteredButton=document.createElement('button');clusteredButton.id='clustered';clusteredButton.textContent='Clustered';toggle.append(clusteredButton);
   const graphZoom=document.createElement('div');graphZoom.className='graphviz-zoom-controls';graphZoom.hidden=true;
   graphZoom.innerHTML='<button type="button" class="secondary" aria-label="Zoom in" title="Zoom in">+</button><button type="button" class="secondary" aria-label="Zoom out" title="Zoom out">−</button><button type="button" class="secondary" aria-label="Fit graph" title="Reset zoom">Fit</button>';
@@ -244,10 +245,11 @@
   zoomButtons[2].addEventListener('click',()=>graphvizRenderer?.resetZoom());
   for(const[id,,title]of modes)$(id).addEventListener('click',()=>{
     const next=modeMap[id];const wasOrganic=mode==='organic';mode=next;
+    if(next==='orbital'&&visibility==='domains'){visibility='transitions';$('visibility-filter').value=visibility;}
     for(const[button]of modes)$(button).classList.toggle('active',button===id);
     $('view-title').textContent=title;
-    $('reset-view').style.display=next==='organic'?'':'none';
-    graphZoom.hidden=next==='organic';
+    $('reset-view').style.display=['organic','orbital'].includes(next)?'':'none';
+    graphZoom.hidden=['organic','orbital'].includes(next);
     if(next==='organic'&&!wasOrganic)d3Renderer?.simulation.alpha(.35).restart();
     refresh();
   });
@@ -255,7 +257,7 @@
   const download=(name,content,mime)=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type:mime}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);};
   $('export-json').onclick=()=>download('epistemic-transitions.json',JSON.stringify({...data,interactions},null,2),'application/json');
   $('export-dot').onclick=()=>{const escape=s=>String(s||'').replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ');download('epistemic-transitions.dot',['digraph EpistemicTransitions {','  graph [overlap=false, splines=true];','  node [style=filled, fontname="Helvetica"];',...data.nodes.map(n=>`  "${escape(n.id)}" [label="${escape(n.label)}", fillcolor="${colors[n.type]}", fontcolor="white"];`),...data.edges.map(e=>`  "${escape(e.from)}" -> "${escape(e.to)}";`),'}'].join('\n'),'text/vnd.graphviz');};
-  $('export-svg').onclick=()=>{const current=mode!=='organic'?graphvizRenderer?.getSVG():svg;if(!current)return alert('Please wait for the layout to finish.');const copy=current.cloneNode(true);copy.setAttribute('xmlns',NS);download('epistemic-transitions.svg',new XMLSerializer().serializeToString(copy),'image/svg+xml');};
+  $('export-svg').onclick=()=>{const current=!['organic','orbital'].includes(mode)?graphvizRenderer?.getSVG():svg;if(!current)return alert('Please wait for the layout to finish.');const copy=current.cloneNode(true);copy.setAttribute('xmlns',NS);download('epistemic-transitions.svg',new XMLSerializer().serializeToString(copy),'image/svg+xml');};
   $('import-json').onclick=()=>shared?alert('Leave the shared session before importing a local graph.'):$('import-file').click();
   $('import-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const p=JSON.parse(await f.text());if(!Array.isArray(p.nodes)||!Array.isArray(p.edges)||!p.nodes.every(nodeValid))throw Error('Invalid graph format');local={nodes:[...fixedNodes,...p.nodes.filter(n=>!fixedIds.has(n.id))],edges:[...initialEdges,...p.edges],interactions:Array.isArray(p.interactions)?p.interactions:[]};data=local;interactions=local.interactions;selected=null;positions={};saveLocal();refresh();}catch(err){alert(err.message);}e.target.value='';};
   $('restore').onclick=()=>{if(shared)return;if(confirm('Restore the six domains and initial transition inventory?')){local={nodes:[...fixedNodes],edges:[...initialEdges],interactions:[]};data=local;interactions=local.interactions;positions={};selected=null;saveLocal();refresh();}};
