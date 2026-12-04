@@ -131,13 +131,14 @@
         .classed('root',d=>d.type==='transformation')
         .classed('idea',d=>d.type!=='transformation')
         .classed('condition',d=>d.type==='condition')
+        .classed('emerging',d=>d.type==='condition'&&d.status==='emerging')
         .classed('response',d=>d.type==='response');
       nodeSelection.select('.main-circle').attr('r',d=>d.type==='transformation'?42:20)
         .attr('fill',d=>palette[d.type]).attr('stroke',d=>d.type==='response'?actionColor:'#202020')
         .attr('stroke-width',d=>d.type==='transformation'?1.4:1.3)
         .attr('stroke-dasharray',d=>d.type==='condition'&&d.status==='anticipated'?'4 3':d.type==='implication'?'3 3':null);
       nodeSelection.select('.inner-circle')
-        .attr('r',d=>d.type==='condition'&&d.status==='observed'?16:0)
+        .attr('r',d=>d.type==='condition'&&['observed','emerging'].includes(d.status)?16:0)
         .attr('fill','none').attr('stroke','#202020')
         .attr('stroke-width',1.3);
       const showTransitionDetail=this.transitionDetail;
@@ -203,6 +204,8 @@
       }
       this.nodeSelection.classed('selected',d=>d.id===id)
         .classed('focus-dim',d=>Boolean(id)&&!linked.has(d.id));
+      // Paint the selected node, labels and markers above neighboring nodes.
+      this.nodeSelection.filter(d=>d.id===id).raise();
       if(this.edgeSelection)this.edgeSelection
         .classed('focus-linked',d=>Boolean(id)&&((d.source?.id||d.source)===id||(d.target?.id||d.target)===id))
         .classed('focus-dim',d=>Boolean(id)&&((d.source?.id||d.source)!==id&&(d.target?.id||d.target)!==id));
