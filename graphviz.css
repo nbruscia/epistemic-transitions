@@ -132,7 +132,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .status-legend span { display: inline-flex; gap: 7px; align-items: center; }
 .status-legend .status-note { color: #777; margin-left: auto; }
 .status-symbol { box-sizing: border-box; width: 13px; height: 13px; border: 1.3px solid #202020; border-radius: 50%; display: inline-block; }
-.status-symbol.observed { outline: 1.3px solid #202020; outline-offset: 2px; }
+.status-symbol.observed { border-style: solid; outline: none; }
 .status-symbol.emerging { border-width: .65px; outline: .65px solid #202020; outline-offset: 2px; }
 .status-symbol.anticipated { border-style: dashed; }
 .canvas-wrap, .graph-area { background: #fff; }
