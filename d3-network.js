@@ -119,6 +119,8 @@
             .on('keydown',(event,d)=>{if(event.key==='Enter'){event.preventDefault();this.onSelect(d.id);}});
           g.append('circle').attr('class','main-circle');
           g.append('circle').attr('class','inner-circle');
+          g.append('circle').attr('class','response-link-ring').attr('r',27)
+            .attr('display','none').attr('pointer-events','none');
           g.append('rect').attr('class','transition-label-background').attr('pointer-events','none');
           g.append('text').attr('class','node-label');
           const count=g.append('g').attr('class','response-count').attr('pointer-events','none');
@@ -238,6 +240,18 @@
         if(from===id)linked.add(to);
         if(to===id)linked.add(from);
       }
+      // Mark additional Transition relationships of the open Response cluster,
+      // independently of each Transition's provisional status symbol.
+      const responseRelated=new Set();
+      for(const edge of this.edgeSelection?.data()||[]){
+        for(const [response,transition] of [[edge.source,edge.target],[edge.target,edge.source]]){
+          if(response?.type==='response'&&response.clusterHome&&transition?.type==='condition'&&transition.id!==response.clusterHome){
+            responseRelated.add(transition.id);linked.add(transition.id);
+          }
+        }
+      }
+      this.nodeSelection.select('.response-link-ring')
+        .attr('display',d=>responseRelated.has(d.id)?null:'none');
       this.nodeSelection.classed('selected',d=>d.id===id)
         .classed('focus-dim',d=>Boolean(id)&&!linked.has(d.id));
       // Paint the selected node, labels and markers above neighboring nodes.
