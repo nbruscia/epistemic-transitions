@@ -191,3 +191,13 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .d3-viewport .node.cluster-member.selected .node-label { fill: #d32f2f; }
 
 .canvas-wrap .legend span:last-child .dot { background: #fff !important; border: 2px solid #d32f2f; }
+
+/* An extra relationship marker, separate from the status outline. */
+.d3-viewport .node .response-link-ring {
+  fill: none;
+  stroke: #e887a3;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  filter: none;
+  pointer-events: none;
+}
