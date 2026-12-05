@@ -189,3 +189,5 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .d3-viewport .node .response-count rect { fill: #fff; stroke: #c21870; stroke-width: .8; }
 .d3-viewport .node.cluster-member .node-label { fill: #c21870; }
 .d3-viewport .node.cluster-member.selected .node-label { fill: #d32f2f; }
+
+.canvas-wrap .legend span:last-child .dot { background: #fff !important; border: 2px solid #c21870; }
