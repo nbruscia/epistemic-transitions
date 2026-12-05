@@ -75,6 +75,10 @@
       this.simulation
         .force('x',d3.forceX(n=>target(n,'x')).strength(n=>this.mode==='structured'?.36:n.type==='transformation'?.09:.012))
         .force('y',d3.forceY(n=>target(n,'y')).strength(n=>this.mode==='structured'?.30:n.type==='transformation'?.09:.012));
+      const spacing=this.mode==='organic'?1.18:1;
+      this.simulation.force('link').distance(d=>(d.source.type==='transformation'?135:165)*spacing);
+      this.simulation.force('charge').strength(d=>(d.type==='transformation'?-490:-270)*spacing);
+      this.simulation.force('collision').radius(n=>(n.clusterRadius||(n.type==='transformation'?56:37))*spacing);
       this.simulation.force('link').strength(this.mode==='structured'?.08:.35);
     }
 
@@ -92,6 +96,7 @@
       const edgeKey=e=>`${e.id||''}:${e.from}:${e.to}`;
       const signature=String(prepared.expanded)+'|'+data.nodes.map(n=>n.responseCount).join(',')+'|'+(mode==='orbital'?JSON.stringify(fullData.nodes.map(n=>[n.id,n.type]))+JSON.stringify(fullData.edges):'')+mode+'|'+transitionDetail+'|'+data.nodes.map(n=>`${n.id}:${n.label}:${n.type}:${n.status}:${n.reinforcements||0}:${n.questions||0}`).join('|')+'|'+data.edges.map(edgeKey).join('|');
       if(signature===this.signature)return;
+      const firstRender=!this.signature;
       const changedMode=this.mode!==mode;
       this.signature=signature;this.mode=mode;
       const old=this.nodesById;
@@ -225,7 +230,7 @@
       }
       this.applyFocus();
       this.tick();
-      if(mode==='organic'&&this.expandedCluster&&(changedCluster||changedMode)){
+      if(mode==='organic'&&(firstRender||changedMode||(this.expandedCluster&&changedCluster))){
         this.simulation.tick(100);this.tick();this.fitNetwork();
       }
     }

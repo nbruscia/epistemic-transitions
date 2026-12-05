@@ -127,7 +127,7 @@
       const notes=interactions.filter(i=>i.nodeId===n.id&&i.kind==='question'&&i.note);
       if(notes.length){const heading=document.createElement('h4');heading.textContent='Questions and qualifications';card.append(heading);for(const entry of notes){const note=document.createElement('p');note.className='question-note';note.textContent=entry.note;card.append(note);}}
     }
-    $('restore').disabled=Boolean(shared);$('clear').disabled=Boolean(shared);
+    $('restore').disabled=Boolean(shared);$('clear').disabled=Boolean(shared);$('clear').hidden=Boolean(shared);
     draw();
   }
   async function recordInteraction(kind,nodeId){

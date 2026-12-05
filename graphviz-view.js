@@ -82,10 +82,23 @@
         lines.push(`${quote(node.id)} [${attrs.join(', ')}];`);
       }
       const ids=new Set(data.nodes.map(n=>n.id));
+      const responseHomes=window.EpistemicResponseClusters.homes(data);
+      // Retain one ranking attachment; ambiguous legacy links get a stable,
+      // layout-only parent. This never changes the underlying relationships.
+      for(const node of data.nodes.filter(n=>n.type==='response')){
+        if(!responseHomes.has(node.id)){
+          const parent=data.edges.filter(e=>e.to===node.id&&!e.secondary&&ids.has(e.from)&&e.from!==e.to)
+            .map(e=>e.from).sort()[0];
+          if(parent)responseHomes.set(node.id,parent);
+        }
+      }
       for(const edge of data.edges){
         if(ids.has(edge.from)&&ids.has(edge.to)&&edge.from!==edge.to){
           const action=data.nodes.some(n=>(n.id===edge.from||n.id===edge.to)&&n.type==='response');
-          lines.push(`${quote(edge.from)} ${connector} ${quote(edge.to)}${action?' [color="'+actionColor+'", penwidth="1.7"]':''};`);
+          const attrs=action?['color="'+actionColor+'"','penwidth="1.7"']:[];
+          // Keep cross-links visible without letting them change ranks.
+          if(directed&&(edge.secondary||(action&&responseHomes.get(edge.to)!==edge.from)))attrs.push('constraint=false');
+          lines.push(`${quote(edge.from)} ${connector} ${quote(edge.to)}${attrs.length?' ['+attrs.join(', ')+']':''};`);
         }
       }
       lines.push('}');
@@ -116,7 +129,7 @@
       this.selected=selected;
       this.edges=data.edges;
       this.currentEngine=engine;
-      const signature=engine+'|'+data.nodes.map(n=>n.id+':'+n.label+':'+n.type+':'+n.status+':'+(n.reinforcements||0)+':'+(n.questions||0)).join('|')+'|'+data.edges.map(e=>e.from+'>'+e.to).join('|');
+      const signature=engine+'|'+data.nodes.map(n=>n.id+':'+n.label+':'+n.type+':'+n.status+':'+(n.reinforcements||0)+':'+(n.questions||0)).join('|')+'|'+data.edges.map(e=>e.from+'>'+e.to+':'+Boolean(e.secondary)+':'+JSON.stringify(e.createdAt)).join('|');
       if(signature===this.lastSignature){this.select(selected);return;}
       this.lastSignature=signature;
       const token=++this.token;
