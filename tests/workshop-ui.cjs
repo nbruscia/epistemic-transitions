@@ -1,0 +1,78 @@
+// Run with PLAYWRIGHT_MODULE and D3_TEST_FILE pointing to installed dependencies.
+// All remote requests are intercepted; Firebase is replaced by an in-memory fake.
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const root=path.resolve(__dirname,'..');
+const fixture={nodes:[{id:'legacy',type:'condition',label:'Legacy transition'}, {id:'unknown',type:'condition',label:'Unknown status',status:'future'}, {id:'i-test',type:'implication',label:'Existing implication'}],edges:[],interactions:[]};
+const server=http.createServer((req,res)=>{
+  const file=path.join(root,req.url.split('?')[0]==='/'?'index.html':req.url.split('?')[0]);
+  res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html');
+  try{res.end(fs.readFileSync(file));}catch{res.statusCode=404;res.end();}
+});
+(async()=>{
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+  try{
+    const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',route=>{
+      const url=route.request().url();
+      if(url.includes('firebase-collaboration.js'))return route.fulfill({contentType:'text/javascript',body:`export async function connectWorkshop(id,cb){if(id==='fail')throw Error('Test failure');cb(${JSON.stringify(fixture)});window.testWrites=[];return {uid:'test',disconnect(){},async addNode(n){window.testWrites.push(n);return 'fake-node'},async addEdge(){}}}`});
+      if(url.includes('cdn.jsdelivr.net/npm/d3@7/'))return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(process.env.D3_TEST_FILE,'utf8')});
+      if(url.startsWith('http://127.0.0.1:'))return route.continue();
+      return route.abort();
+    });
+    await page.addInitScript(data=>localStorage.setItem('epistemic-transitions-local-v2',JSON.stringify(data)),fixture);
+    await page.goto('http://127.0.0.1:'+server.address().port);
+    await page.waitForSelector('.d3-nodes .node');
+    assert(await page.locator('#allow-transitions').isChecked());
+    const linksBefore=await page.locator('#source').innerHTML();
+    assert.deepEqual(await page.locator('#parent optgroup').evaluateAll(gs=>gs.map(g=>g.label.replace(/ \(\d+\)$/,''))),['Transitions — Observed','Transitions — Emerging','Transitions — Anticipated','Transitions — Uncategorized / Legacy']);
+    await page.selectOption('#parent','legacy');
+    await page.click('#orbital');
+    assert.equal(await page.locator('#parent').inputValue(),'legacy');
+    assert.equal(await page.locator('#source').innerHTML(),linksBefore);
+    assert(await page.locator('.d3-nodes .node').count()>6);
+    await page.selectOption('#kind','condition');
+    await page.fill('#label','Draft stays');await page.fill('#detail','Retain draft');
+    await page.locator('#allow-transitions').uncheck();
+    assert.equal(await page.locator('#kind').inputValue(),'response');
+    assert(await page.locator('#kind option[value="condition"]').isDisabled());
+    assert.equal(await page.locator('#label').inputValue(),'Draft stays');
+    assert(await page.locator('#new-status').isHidden());
+    const saved=await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2'));
+    page.once('dialog',d=>d.accept());
+    await page.evaluate(()=>{document.getElementById('kind').value='condition';document.getElementById('idea-form').requestSubmit();});
+    assert.equal(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')),saved);
+    async function submit(type,label){await page.selectOption('#kind',type);await page.fill('#label',label);await page.locator('#idea-form button').click();}
+    await submit('implication','Local implication');await submit('response','Local response');
+    assert(JSON.parse(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2'))).nodes.some(n=>n.label==='Local implication'));
+    await page.locator('#allow-transitions').check();await submit('condition','Local transition');
+    async function preserve(){
+      for(const id of ['export-json','export-dot','export-svg','import-json','restore','clear']){
+        assert(await page.locator('#'+id).isVisible());assert(await page.locator('#'+id).isDisabled());
+      }
+      const before=await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2'));
+      await page.evaluate(()=>{for(const b of document.getElementById('preserve-actions').querySelectorAll('button,input')){b.click();b.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));b.dispatchEvent(new Event('change'));if(b.onclick||b.onchange)throw Error('Preserve handler active');}});
+      assert.equal(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')),before);
+    }
+    await preserve();
+    async function join(id){page.once('dialog',d=>d.accept(id));await page.getByRole('button',{name:'Join shared session'}).click();await page.getByRole('button',{name:'Leave shared session'}).waitFor();}
+    await join('test-session');assert(!(await page.locator('#allow-transitions').isChecked()));
+    await preserve();
+    await submit('implication','Shared implication');await submit('response','Shared response');
+    assert.deepEqual(await page.evaluate(()=>testWrites.map(n=>n.type)),['implication','response']);
+    await page.locator('#allow-transitions').check();await submit('condition','Shared transition');
+    assert.deepEqual(await page.evaluate(()=>testWrites.map(n=>n.type)),['implication','response','condition']);
+    await page.getByRole('button',{name:'Leave shared session'}).click();assert(await page.locator('#allow-transitions').isChecked());
+    await join('second-session');assert(!(await page.locator('#allow-transitions').isChecked()));
+    await page.getByRole('button',{name:'Leave shared session'}).click();
+    await page.locator('#allow-transitions').uncheck();
+    await join('third-session');await page.getByRole('button',{name:'Leave shared session'}).click();assert(!(await page.locator('#allow-transitions').isChecked()));
+    await page.locator('#allow-transitions').focus();await page.keyboard.press('Space');assert(await page.locator('#allow-transitions').isChecked());
+    await page.setViewportSize({width:390,height:844});
+    const box=await page.locator('.transition-setting').boundingBox();assert(box.x>=0&&box.x+box.width<=390&&box.y+box.height<=844);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: local/shared defaults, join/leave/rejoin, guarded submission, implications/responses, status groups/legacy IDs/selection, unchanged link selectors, disabled Preserve, keyboard switch, mobile placement, Orbital rendering. No live Firebase requests.');
+  }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
