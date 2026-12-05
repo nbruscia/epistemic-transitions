@@ -25,7 +25,9 @@ const server=http.createServer((req,res)=>{
     await page.addInitScript(data=>localStorage.setItem('epistemic-transitions-local-v2',JSON.stringify(data)),fixture);
     await page.goto('http://127.0.0.1:'+server.address().port);
     await page.waitForSelector('.d3-nodes .node');
-    assert(await page.locator('#allow-transitions').isChecked());
+    assert(!(await page.locator('#allow-transitions').isChecked()));
+    assert.equal(await page.locator('#kind option[value=implication]').count(),0);
+    assert.equal(await page.locator('#parent option[value=i-test]').count(),0);
     const linksBefore=await page.locator('#source').innerHTML();
     assert.deepEqual(await page.locator('#parent optgroup').evaluateAll(gs=>gs.map(g=>g.label.replace(/ \(\d+\)$/,''))),['Transitions — Observed','Transitions — Emerging','Transitions — Anticipated','Transitions — Uncategorized / Legacy']);
     await page.selectOption('#parent','legacy');
@@ -33,6 +35,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('#parent').inputValue(),'legacy');
     assert.equal(await page.locator('#source').innerHTML(),linksBefore);
     assert(await page.locator('.d3-nodes .node').count()>6);
+    await page.locator('#allow-transitions').check();
     await page.selectOption('#kind','condition');
     await page.fill('#label','Draft stays');await page.fill('#detail','Retain draft');
     await page.locator('#allow-transitions').uncheck();
@@ -45,8 +48,8 @@ const server=http.createServer((req,res)=>{
     await page.evaluate(()=>{document.getElementById('kind').value='condition';document.getElementById('idea-form').requestSubmit();});
     assert.equal(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')),saved);
     async function submit(type,label){await page.selectOption('#kind',type);await page.fill('#label',label);await page.locator('#idea-form button').click();}
-    await submit('implication','Local implication');await submit('response','Local response');
-    assert(JSON.parse(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2'))).nodes.some(n=>n.label==='Local implication'));
+    await submit('response','Local response');
+    assert(JSON.parse(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2'))).nodes.some(n=>n.id==='i-test'));
     await page.locator('#allow-transitions').check();await submit('condition','Local transition');
     async function preserve(){
       for(const id of ['export-json','export-dot','export-svg','import-json','restore','clear']){
@@ -60,10 +63,10 @@ const server=http.createServer((req,res)=>{
     async function join(id){page.once('dialog',d=>d.accept(id));await page.getByRole('button',{name:'Join shared session'}).click();await page.getByRole('button',{name:'Leave shared session'}).waitFor();}
     await join('test-session');assert(!(await page.locator('#allow-transitions').isChecked()));
     await preserve();
-    await submit('implication','Shared implication');await submit('response','Shared response');
-    assert.deepEqual(await page.evaluate(()=>testWrites.map(n=>n.type)),['implication','response']);
+    assert.equal(await page.locator('#kind option[value=implication]').count(),0);await submit('response','Shared response');
+    assert.deepEqual(await page.evaluate(()=>testWrites.map(n=>n.type)),['response']);
     await page.locator('#allow-transitions').check();await submit('condition','Shared transition');
-    assert.deepEqual(await page.evaluate(()=>testWrites.map(n=>n.type)),['implication','response','condition']);
+    assert.deepEqual(await page.evaluate(()=>testWrites.map(n=>n.type)),['response','condition']);
     await page.getByRole('button',{name:'Leave shared session'}).click();assert(await page.locator('#allow-transitions').isChecked());
     await join('second-session');assert(!(await page.locator('#allow-transitions').isChecked()));
     await page.getByRole('button',{name:'Leave shared session'}).click();
@@ -73,6 +76,6 @@ const server=http.createServer((req,res)=>{
     await page.setViewportSize({width:390,height:844});
     const box=await page.locator('.transition-setting').boundingBox();assert(box.x>=0&&box.x+box.width<=390&&box.y+box.height<=844);
     assert.deepEqual(errors,[]);
-    console.log('PASS: local/shared defaults, join/leave/rejoin, guarded submission, implications/responses, status groups/legacy IDs/selection, unchanged link selectors, disabled Preserve, keyboard switch, mobile placement, Orbital rendering. No live Firebase requests.');
+    console.log('PASS: local/shared defaults, join/leave/rejoin, guarded submission, hidden implications/usable responses, status groups/legacy IDs/selection, unchanged link selectors, disabled Preserve, keyboard switch, mobile placement, Orbital rendering. No live Firebase requests.');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

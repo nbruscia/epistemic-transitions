@@ -16,7 +16,7 @@ Open `index.html` locally or host this repository using GitHub Pages.
 
 ## Faculty workshop interface
 
-- **Allow new Transitions** is a bottom-right, keyboard-accessible local interface switch. It starts ON in browser-local mode and resets OFF on each successful shared-session join. Leaving restores the local choice for this page visit. Reloading resets the preference. Implications and Responses remain available.
+- **Allow new Transitions** is a bottom-right, keyboard-accessible local interface switch. It starts OFF in browser-local mode and resets OFF on each successful shared-session join. Leaving restores the local choice for this page visit. Reloading resets the preference. Responses remain available; Educational implications are hidden for this session, with existing data retained.
 - This switch is not authorization and does not control other participants. An authoritative shared-session admin control would require a separate authenticated permissions design and server-side enforcement; this change does not modify Firestore rules.
 - **04 / Preserve** retains its export, import, restore, and clear controls as disabled future/admin features in both modes.
 - **01 / Contribute → Connect to a node** groups Transitions by Observed, Emerging, Anticipated, and Uncategorized / Legacy using flat native option groups. Response contributions still connect to Transitions. The Link ideas selectors and visualization logic are unchanged, including Orbital.

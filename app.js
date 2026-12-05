@@ -29,7 +29,7 @@
   let data=local, interactions=local.interactions, mode='organic', selected=null, positions={}, dragging=null, shared=null, session='';
   let visibility='domains', statusFilter='all';
   // Interface preference only: never synchronized or used as authorization.
-  let localAllowTransitions=true, allowTransitions=true;
+  let localAllowTransitions=false, allowTransitions=false;
   const d3Renderer=window.EpistemicD3?new window.EpistemicD3(svg,id=>{selected=id;refresh();}):null;
   const status=document.querySelector('header .status');
   const toolbar=document.querySelector('.tools');
@@ -94,8 +94,7 @@
           'Transitions — '+status[0].toUpperCase()+status.slice(1),
           n=>!domainIds.has(n.id)&&n.type==='condition'&&n.status===status
         ]),
-        ['Transitions — Uncategorized / Legacy',n=>!domainIds.has(n.id)&&n.type==='condition'&&!['observed','emerging','anticipated'].includes(n.status)],
-        ['Implications',n=>n.type==='implication']
+        ['Transitions — Uncategorized / Legacy',n=>!domainIds.has(n.id)&&n.type==='condition'&&!['observed','emerging','anticipated'].includes(n.status)]
       ]:[['Transitions',n=>!domainIds.has(n.id)&&n.type==='condition']]),
       ['Responses',n=>n.type==='response'],
       ['Other / Legacy',n=>!domainIds.has(n.id)&&!['condition','implication','response'].includes(n.type)]
@@ -236,7 +235,7 @@
   $('idea-form').addEventListener('submit',async e=>{
     e.preventDefault();const type=$('kind').value,label=$('label').value.trim(),detail=$('detail').value.trim(),parent=$('parent').value;
     if(!label)return;
-    if(!['condition','implication','response'].includes(type))return alert('The six domains are fixed. Please select a contribution type.');
+    if(!['condition','response'].includes(type))return alert('The six domains are fixed. Please select a contribution type.');
     if(type==='condition'&&!allowTransitions)return alert('New Transitions are off in this interface. Use Allow new Transitions to enable them locally.');
     if(type==='response'&&nodeBy(parent)?.type!=='condition')return alert('Choose a Transition for this Response.');
     if(type==='response'){
