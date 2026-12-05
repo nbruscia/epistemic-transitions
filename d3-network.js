@@ -29,7 +29,7 @@
         // Wheel zoom works everywhere; node presses belong to node dragging.
         .filter(event=>(!event.ctrlKey||event.type==='wheel')&&!event.button&&
           (event.type==='wheel'||!event.target.closest('g.node')))
-        .scaleExtent([.35,3.4]).on('zoom',event=>this.viewport.attr('transform',event.transform));
+        .scaleExtent([.1,3.4]).on('zoom',event=>this.viewport.attr('transform',event.transform));
       this.svg.call(this.zoom).on('dblclick.zoom',null);
       // A click anywhere outside a node clears the focus, restoring the
       // original network contrast. Node clicks retain their own selection.
@@ -223,6 +223,9 @@
       }
       this.applyFocus();
       this.tick();
+      if(mode==='organic'&&this.expandedCluster&&(changedCluster||changedMode)){
+        this.simulation.tick(100);this.tick();this.fitNetwork();
+      }
     }
 
     applyFocus(){
@@ -320,11 +323,19 @@
       });
     }
 
+    fitNetwork(){
+      if(!this.nodeSelection?.size())return;
+      const boxes=[this.nodesLayer.node().getBBox()];
+      if(this.enclosureSelection?.size())boxes.push(this.clustersLayer.node().getBBox());
+      const x=Math.min(...boxes.map(b=>b.x)),y=Math.min(...boxes.map(b=>b.y));
+      const right=Math.max(...boxes.map(b=>b.x+b.width)),bottom=Math.max(...boxes.map(b=>b.y+b.height));
+      const k=Math.min(1,this.width/(right-x+60),this.height/(bottom-y+60));
+      this.svg.call(this.zoom.transform,d3.zoomIdentity
+        .translate(this.width/2-k*(x+right)/2,this.height/2-k*(y+bottom)/2).scale(k));
+    }
+
     fitOrbital(){
-      const cluster=this.nodesById.get(this.expandedCluster);
-      const r=(this.orbitalRadius||320)+(cluster?.clusterRadius||0);
-      const k=Math.min(1,this.width/(2*r+340),this.height/(2*r+100));
-      this.svg.call(this.zoom.transform,d3.zoomIdentity.translate(this.width/2*(1-k),this.height/2*(1-k)).scale(k));
+      this.tick();this.fitNetwork();
     }
 
     reset() {
@@ -332,6 +343,7 @@
       this.simulation.nodes().forEach(n=>{n.fx=null;n.fy=null;});
       this.svg.transition().duration(350).call(this.zoom.transform,d3.zoomIdentity);
       this.simulation.alpha(.85).restart();
+      if(this.expandedCluster){this.simulation.tick(100);this.tick();this.fitNetwork();}
     }
   }
   window.EpistemicD3=EpistemicD3;
