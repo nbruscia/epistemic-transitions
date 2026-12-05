@@ -28,6 +28,8 @@
   local.edges=[...initialEdges,...local.edges.filter(e=>!initialEdges.some(s=>(s.from===e.from&&s.to===e.to)||(s.from===e.to&&s.to===e.from)))];
   let data=local, interactions=local.interactions, mode='organic', selected=null, positions={}, dragging=null, shared=null, session='';
   let visibility='domains', statusFilter='all';
+  // Interface preference only: never synchronized or used as authorization.
+  let localAllowTransitions=true, allowTransitions=true;
   const d3Renderer=window.EpistemicD3?new window.EpistemicD3(svg,id=>{selected=id;refresh();}):null;
   const status=document.querySelector('header .status');
   const toolbar=document.querySelector('.tools');
@@ -52,6 +54,18 @@
   statusField.innerHTML='<label for="new-status">Transition status (provisional)</label><select id="new-status"><option value="observed">Observed</option><option value="emerging" selected>Emerging</option><option value="anticipated">Anticipated</option></select>';
   $('kind').closest('.field').after(statusField);
   $('kind').addEventListener('change',()=>{statusField.hidden=$('kind').value!=='condition';populate('parent');});
+  function updateTransitionControl(){
+    $('allow-transitions').checked=allowTransitions;
+    $('kind').querySelector('[value="condition"]').disabled=!allowTransitions;
+    if(!allowTransitions&&$('kind').value==='condition')$('kind').value='response';
+    statusField.hidden=$('kind').value!=='condition';
+    populate('parent');
+  }
+  $('allow-transitions').addEventListener('change',e=>{
+    allowTransitions=e.target.checked;
+    if(!shared)localAllowTransitions=allowTransitions;
+    updateTransitionControl();
+  });
   const visibleGraph=()=>{
     const homes=window.EpistemicResponseClusters.homes(data);
     const nodes=data.nodes.filter(n=>{
@@ -75,8 +89,14 @@
     select.replaceChildren();
     const groups=[
       ['Domains',n=>domainIds.has(n.id)],
-      ['Transitions',n=>!domainIds.has(n.id)&&n.type==='condition'],
-      // Implications remain in storage and exports, but are omitted in this stage.
+      ...(id==='parent'?[
+        ...['observed','emerging','anticipated'].map(status=>[
+          'Transitions — '+status[0].toUpperCase()+status.slice(1),
+          n=>!domainIds.has(n.id)&&n.type==='condition'&&n.status===status
+        ]),
+        ['Transitions — Uncategorized / Legacy',n=>!domainIds.has(n.id)&&n.type==='condition'&&!['observed','emerging','anticipated'].includes(n.status)],
+        ['Implications',n=>n.type==='implication']
+      ]:[['Transitions',n=>!domainIds.has(n.id)&&n.type==='condition']]),
       ['Responses',n=>n.type==='response'],
       ['Other / Legacy',n=>!domainIds.has(n.id)&&!['condition','implication','response'].includes(n.type)]
     ];
@@ -127,7 +147,6 @@
       const notes=interactions.filter(i=>i.nodeId===n.id&&i.kind==='question'&&i.note);
       if(notes.length){const heading=document.createElement('h4');heading.textContent='Questions and qualifications';card.append(heading);for(const entry of notes){const note=document.createElement('p');note.className='question-note';note.textContent=entry.note;card.append(note);}}
     }
-    $('restore').disabled=Boolean(shared);$('clear').disabled=Boolean(shared);$('clear').hidden=Boolean(shared);
     draw();
   }
   async function recordInteraction(kind,nodeId){
@@ -200,7 +219,7 @@
     data={nodes,edges};interactions=remote.interactions||[];if(selected&&!ids.has(selected))selected=null;refresh();
   };
   async function join(){
-    if(shared){shared.disconnect();shared=null;data=local;interactions=local.interactions;session='';sessionButton.textContent='Join shared session';showStatus('● Browser-local session');refresh();return;}
+    if(shared){shared.disconnect();shared=null;data=local;interactions=local.interactions;session='';allowTransitions=localAllowTransitions;updateTransitionControl();sessionButton.textContent='Join shared session';showStatus('● Browser-local session');refresh();return;}
     const entry=prompt('Workshop session ID (3–40 lowercase letters, digits, hyphens):','pilot-2026');
     if(entry===null)return;
     const id=entry.trim().toLowerCase();sessionButton.disabled=true;showStatus('Connecting to Firestore…');
@@ -208,7 +227,8 @@
       const {connectWorkshop}=await import('./firebase-collaboration.js');
       const connection=await connectWorkshop(id,mergeRemote,err=>showStatus('Firestore: '+err.message,true));
       shared=connection;session=id;sessionButton.textContent='Leave shared session';showStatus('● Shared session: '+id);
-      $('timeline').textContent='Shared session '+id+'. The six domains are fixed; contributions and connections synchronize between browsers. Existing entries are immutable; export the graph for a record.';
+      allowTransitions=false;updateTransitionControl();
+      $('timeline').textContent='Shared session '+id+'. The six domains are fixed; contributions and connections synchronize between browsers. Existing entries are immutable. Preserve tools are future/admin features.';
     }catch(err){showStatus('Connection failed: '+err.message,true);alert('Could not join the shared session: '+err.message+'\n\nPlease check the Firestore rules and Firebase configuration.');}
     finally{sessionButton.disabled=false;refresh();}
   }
@@ -216,7 +236,8 @@
   $('idea-form').addEventListener('submit',async e=>{
     e.preventDefault();const type=$('kind').value,label=$('label').value.trim(),detail=$('detail').value.trim(),parent=$('parent').value;
     if(!label)return;
-    if(!['condition','response'].includes(type))return alert('The six domains are fixed. Please select a contribution type.');
+    if(!['condition','implication','response'].includes(type))return alert('The six domains are fixed. Please select a contribution type.');
+    if(type==='condition'&&!allowTransitions)return alert('New Transitions are off in this interface. Use Allow new Transitions to enable them locally.');
     if(type==='response'&&nodeBy(parent)?.type!=='condition')return alert('Choose a Transition for this Response.');
     if(type==='response'){
       visibility='transitions';$('visibility-filter').value=visibility;
@@ -281,5 +302,10 @@
   $('restore').onclick=()=>{if(shared)return;if(confirm('Restore the six domains and initial transition inventory?')){local={nodes:[...fixedNodes],edges:[...initialEdges],interactions:[]};data=local;interactions=local.interactions;positions={};selected=null;saveLocal();refresh();}};
   $('clear').onclick=()=>{if(shared)return;if(confirm('Remove all contributed nodes, connections, and local interactions? The fixed inventory will remain.')){local={nodes:[...fixedNodes],edges:[...initialEdges],interactions:[]};data=local;interactions=local.interactions;positions={};selected=null;saveLocal();refresh();}};
   window.addEventListener('resize',()=>positions={});
+  // Keep the future Preserve tools visible but inert, including file changes.
+  for(const control of $('preserve-actions').querySelectorAll('button,input')){
+    control.disabled=true;control.onclick=null;control.onchange=null;
+  }
+  updateTransitionControl();
   initPositions();refresh();tick();
 })();
