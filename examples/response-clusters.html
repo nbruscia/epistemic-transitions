@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Response cluster preview</title><link rel="stylesheet" href="../graphviz.css?v=response-clusters-1">
+<style>
+body{margin:0;font:14px system-ui;background:#fff}header{padding:16px;display:block;height:auto}h1{font-size:20px;margin:0 0 8px}p{margin:8px 0;color:#555}
+button,select{padding:8px;margin-right:8px}svg{display:block;width:100%;height:75vh;min-height:480px;touch-action:none}
+.node{cursor:pointer}.node text{text-anchor:middle;font:11px system-ui;pointer-events:none}.node.idea text{font-size:10px}
+</style></head><body><header><h1>Response cluster preview</h1><p>Illustrative Responses only. This preview does not read or save workshop data.</p>
+<button id="dynamic">Dynamic</button><button id="orbital">Orbital</button><button id="reset">Reset view</button>
+<label>Status <select id="status"><option value="all">All statuses</option><option value="emerging">Emerging</option><option value="observed">Observed</option></select></label>
+<p>Select a Transition to open its Responses. Select the background to collapse. In Dynamic, drag a Transition to move its group.</p>
+<p id="selection" aria-live="polite"></p></header><svg id="graph" aria-label="Response cluster example"></svg>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="../response-clusters.js?v=response-clusters-1"></script><script src="../d3-network.js?v=response-clusters-1"></script>
+<script>
+const data={nodes:[
+{id:'d1',type:'transformation',label:'Knowledge & Expertise'},
+{id:'d2',type:'transformation',label:'Agency & Practice'},
+{id:'t1',type:'condition',status:'emerging',label:'AI-Assisted Design'},
+{id:'t2',type:'condition',status:'observed',label:'Changing Professional Authority'},
+{id:'r1',type:'response',label:'Develop a studio exercise comparing human and AI design decisions'},
+{id:'r2',type:'response',label:'Introduce transparent documentation of AI use'},
+{id:'r3',type:'response',label:'Discuss authorship and accountability in seminars'},
+{id:'r4',type:'response',label:'Invite practitioners to review emerging professional roles'}
+],edges:[{from:'d1',to:'t1'},{from:'d2',to:'t1'},{from:'d2',to:'t2'},{from:'t1',to:'r1'},{from:'t1',to:'r2'},{from:'t1',to:'r3'},{from:'t2',to:'r4'},{from:'t2',to:'r2',secondary:true}]};
+let mode='organic',selected='t1';
+const renderer=new EpistemicD3(document.getElementById('graph'),id=>{selected=id;render();});
+function render(){
+ const status=document.getElementById('status').value,homes=EpistemicResponseClusters.homes(data);
+ const nodes=data.nodes.filter(n=>{const parent=data.nodes.find(p=>p.id===homes.get(n.id));const s=parent?.status||n.status;return !s||status==='all'||s===status;});
+ const ids=new Set(nodes.map(n=>n.id));
+ renderer.update({nodes,edges:data.edges.filter(e=>ids.has(e.from)&&ids.has(e.to))},mode,selected,true,data);
+ document.getElementById('selection').textContent='Selected: '+(data.nodes.find(n=>n.id===selected)?.label||'none');
+}
+document.getElementById('dynamic').onclick=()=>{mode='organic';render();};
+document.getElementById('orbital').onclick=()=>{mode='orbital';render();};
+document.getElementById('reset').onclick=()=>renderer.reset();
+document.getElementById('status').onchange=()=>{selected=null;render();};
+render();
+</script></body></html>
