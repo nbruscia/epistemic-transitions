@@ -2,7 +2,7 @@
 // switching views never changes node or edge records in Firebase.
 (function () {
   const palette = {transformation:'#202020',condition:'#ffffff',implication:'#ffffff',response:'#ffffff'};
-  const actionColor='#c21870';
+  const actionColor='#d32f2f';
   const engines = new Set(['dot','twopi','sfdp']);
   const quote = value=>'"'+String(value).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\r?\n/g,' ')+'"';
   // Graphviz recognizes a single DOT \n escape as a line break. Keep that
