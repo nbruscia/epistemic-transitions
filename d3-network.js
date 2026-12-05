@@ -4,7 +4,7 @@
   if (!window.d3) return;
   const d3 = window.d3;
   const palette = {transformation:'#202020',condition:'#ffffff',implication:'#ffffff',response:'#ffffff'};
-  const actionColor='#c21870';
+  const actionColor='#d32f2f';
 
   class EpistemicD3 {
     constructor(svgElement, onSelect) {
