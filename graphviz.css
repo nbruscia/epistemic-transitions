@@ -183,3 +183,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .toolbar .toggle { flex-wrap: wrap; }
 
 .d3-viewport.orbital.has-selection .node.condition:not(.focus-dim) .node-label { fill: #d32f2f; }
+
+/* Responses stay packed with their Transition. */
+.d3-viewport .node .response-count text { fill: #c21870; font-size: 10px; }
+.d3-viewport .node .response-count rect { fill: #fff; stroke: #c21870; stroke-width: .8; }
+.d3-viewport .node.cluster-member .node-label { fill: #c21870; }
+.d3-viewport .node.cluster-member.selected .node-label { fill: #d32f2f; }
