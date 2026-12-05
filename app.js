@@ -51,10 +51,17 @@
   const statusField=document.createElement('div');statusField.className='field';statusField.hidden=true;
   statusField.innerHTML='<label for="new-status">Transition status (provisional)</label><select id="new-status"><option value="observed">Observed</option><option value="emerging" selected>Emerging</option><option value="anticipated">Anticipated</option></select>';
   $('kind').closest('.field').after(statusField);
-  $('kind').addEventListener('change',()=>{statusField.hidden=$('kind').value!=='condition';});
+  $('kind').addEventListener('change',()=>{statusField.hidden=$('kind').value!=='condition';populate('parent');});
   const visibleGraph=()=>{
+    const homes=window.EpistemicResponseClusters.homes(data);
     const nodes=data.nodes.filter(n=>{
       if(visibility==='domains')return domainIds.has(n.id);
+      if(n.type==='implication')return false;
+      if(n.type==='response'){
+        const home=nodeBy(homes.get(n.id));
+        if(home)return statusFilter==='all'||home.status===statusFilter;
+        return visibility==='all';
+      }
       if(visibility==='transitions'&&!domainIds.has(n.id)&&n.type!=='condition')return false;
       if(n.type==='condition'&&statusFilter!=='all'&&n.status!==statusFilter)return false;
       return true;
@@ -69,12 +76,12 @@
     const groups=[
       ['Domains',n=>domainIds.has(n.id)],
       ['Transitions',n=>!domainIds.has(n.id)&&n.type==='condition'],
-      ['Implications',n=>n.type==='implication'],
+      // Implications remain in storage and exports, but are omitted in this stage.
       ['Responses',n=>n.type==='response'],
       ['Other / Legacy',n=>!domainIds.has(n.id)&&!['condition','implication','response'].includes(n.type)]
     ];
     for(const [name,belongs] of groups){
-      const members=data.nodes.filter(belongs);
+      const members=data.nodes.filter(n=>belongs(n)&&(id!=='parent'||$('kind').value!=='response'||n.type==='condition'));
       if(!members.length)continue;
       const section=document.createElement('optgroup');
       section.label=`${name} (${members.length})`;
@@ -98,6 +105,11 @@
     const title=document.createElement('h3');title.textContent=n?n.label:'Explore a perspective';
     const detail=document.createElement('p');detail.textContent=n?(n.detail||'No description supplied.'):'Click any node in the network to inspect its description and connected ideas.';
     card.append(badge,title,detail);
+    if(n?.type==='condition'){
+      const add=document.createElement('button');add.type='button';add.className='secondary';add.textContent='Add a Response';
+      add.addEventListener('click',()=>{$('kind').value='response';statusField.hidden=true;populate('parent');$('parent').value=n.id;$('label').focus();});
+      card.append(add);
+    }
     if(n?.status){const status=document.createElement('p');status.textContent='Status: '+n.status.charAt(0).toUpperCase()+n.status.slice(1)+' (provisional)';card.append(status);}
     if(n){const related=document.createElement('p');related.textContent='Connected to: '+(data.edges.filter(e=>e.from===n.id||e.to===n.id).map(e=>nodeBy(e.from===n.id?e.to:e.from)?.label).filter(Boolean).join(', ')||'None yet');card.append(related);}
     if(n){
@@ -204,11 +216,17 @@
   $('idea-form').addEventListener('submit',async e=>{
     e.preventDefault();const type=$('kind').value,label=$('label').value.trim(),detail=$('detail').value.trim(),parent=$('parent').value;
     if(!label)return;
-    if(!['condition','implication','response'].includes(type))return alert('The six domains are fixed. Please select a contribution type.');
+    if(!['condition','response'].includes(type))return alert('The six domains are fixed. Please select a contribution type.');
+    if(type==='response'&&nodeBy(parent)?.type!=='condition')return alert('Choose a Transition for this Response.');
+    if(type==='response'){
+      visibility='transitions';$('visibility-filter').value=visibility;
+      statusFilter='all';$('status-filter').value='all';selected=parent;
+    }
     const button=e.currentTarget.querySelector('button');button.disabled=true;
     try{
       if(shared){const id=await shared.addNode({type,label,detail,status:type==='condition'?$('new-status').value:undefined});
         if(parent)await shared.addEdge(parent,id);
+        selected=id;refresh();
         showStatus('● Contribution added to '+session+'.');
       }else{
         const id='n'+crypto.randomUUID();local.nodes.push({id,label,detail,type,status:type==='condition'?$('new-status').value:undefined});
@@ -229,7 +247,7 @@
   statusLegend.innerHTML='<span><i class="status-symbol observed"></i>Observed</span><span><i class="status-symbol emerging"></i>Emerging</span><span><i class="status-symbol anticipated"></i>Anticipated</span><span class="status-note">Transition statuses are provisional</span>';
   document.querySelector('.legend').after(statusLegend);
   const filterBar=document.createElement('div');filterBar.className='network-filters';
-  filterBar.innerHTML='<label for="visibility-filter">Show</label><select id="visibility-filter" aria-label="Network visibility"><option value="domains" selected>Domains only</option><option value="transitions">Domains + Transitions</option><option value="all">Complete network</option></select><label for="status-filter">Transition status</label><select id="status-filter" aria-label="Filter transition status"><option value="all">All statuses</option><option value="observed">Observed</option><option value="emerging">Emerging</option><option value="anticipated">Anticipated</option></select>';
+  filterBar.innerHTML='<label for="visibility-filter">Show</label><select id="visibility-filter" aria-label="Network visibility"><option value="domains" selected>Domains only</option><option value="transitions">Domains + Transitions / Responses</option><option value="all">Complete network</option></select><label for="status-filter">Transition status</label><select id="status-filter" aria-label="Filter transition status"><option value="all">All statuses</option><option value="observed">Observed</option><option value="emerging">Emerging</option><option value="anticipated">Anticipated</option></select>';
   document.querySelector('.toolbar').after(filterBar);
   $('visibility-filter').addEventListener('change',e=>{visibility=e.target.value;refresh();});
   $('status-filter').addEventListener('change',e=>{statusFilter=e.target.value;refresh();});
