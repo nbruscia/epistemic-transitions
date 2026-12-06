@@ -56,7 +56,7 @@ const server=http.createServer((req,res)=>{
         assert(await page.locator('#'+id).isVisible());assert(await page.locator('#'+id).isDisabled());
       }
       const before=await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2'));
-      await page.evaluate(()=>{for(const b of document.getElementById('preserve-actions').querySelectorAll('button,input')){if(b.id==='clear')continue;b.click();b.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));b.dispatchEvent(new Event('change'));if(b.onclick||b.onchange)throw Error('Preserve handler active');}});
+      await page.evaluate(()=>{for(const b of document.getElementById('preserve-actions').querySelectorAll('button,input')){if(b.id==='clear'||b.id==='allow-transitions')continue;b.click();b.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));b.dispatchEvent(new Event('change'));if(b.onclick||b.onchange)throw Error('Preserve handler active');}});
       assert.equal(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')),before);
     }
     await preserve();
@@ -85,8 +85,18 @@ const server=http.createServer((req,res)=>{
     const cleared=JSON.parse(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')));
     assert(!cleared.nodes.some(n=>n.id==='legacy'||n.label==='Local response'));
     assert(cleared.nodes.some(n=>n.id==='t1'));assert(cleared.nodes.some(n=>n.id==='inventory-t01'));
-    await page.setViewportSize({width:390,height:844});
-    const box=await page.locator('.transition-setting').boundingBox();assert(box.x>=0&&box.x+box.width<=390&&box.y+box.height<=844);
+    for(const width of [320,390,430,768,1024,1440]){
+      await page.setViewportSize({width,height:900});
+      const layout=await page.evaluate(()=>{
+        const box=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right};};
+        return {canvas:box('.canvas-wrap'),legend:box('.legend'),interpret:box('.sidebar.right > div'),heading:box('.sidebar.right h2'),metrics:box('.metric-row'),setting:box('.transition-setting'),timeline:box('#timeline'),position:getComputedStyle(document.querySelector('.transition-setting')).position,inside:!!document.querySelector('#preserve-actions .transition-setting'),overflow:document.documentElement.scrollWidth>innerWidth};
+      });
+      assert(layout.inside);assert.equal(layout.position,'static');assert(layout.setting.top>=layout.timeline.bottom);
+      assert(layout.metrics.top>=layout.heading.bottom);assert(!layout.overflow,'horizontal overflow at '+width);
+      if(width<=1050){assert(layout.legend.bottom<=layout.canvas.bottom+1);assert(layout.interpret.top>=layout.canvas.bottom);}
+      assert.equal(await page.locator('.hint').count(),0);
+      if(width===390)await page.screenshot({path:require('node:os').tmpdir()+'/workshop-mobile.png',fullPage:true});
+    }
     assert.deepEqual(errors,[]);
     console.log('PASS: local/shared defaults, join/leave/rejoin, guarded submission, hidden implications/usable responses, status groups/legacy IDs/selection, unchanged link selectors, disabled Preserve, keyboard switch, mobile placement, Orbital rendering. No live Firebase requests.');
   }finally{await browser.close();server.close();}

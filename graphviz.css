@@ -203,7 +203,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 
 /* Local workshop interface controls. */
-.transition-setting{position:fixed;right:14px;bottom:12px;z-index:20;max-width:270px;padding:10px 12px;background:#fff;border:1px solid #ccc;border-radius:8px;box-shadow:0 2px 8px #0001;font-size:11px}
+.transition-setting{margin-top:24px;padding-top:14px;border-top:1px solid #ddd;font-size:11px}
 .transition-setting label{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
 .transition-setting input{appearance:none;width:28px;height:16px;border-radius:10px;background:#aaa;position:relative;margin:0;cursor:pointer;flex-shrink:0}
 .transition-setting input::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:white}
@@ -212,5 +212,18 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .transition-setting input:focus-visible{outline:2px solid #24313b;outline-offset:3px}
 .transition-setting small{display:block;margin-top:6px;color:#606060;font-size:10px;line-height:1.4}
 #preserve-actions button:disabled{opacity:.48;cursor:not-allowed;filter:grayscale(1)}
-.sidebar.right{padding-bottom:120px}
-@media(max-width:1050px){body{padding-bottom:100px}}
+/* Let wrapped controls and legends contribute to the mobile map height. */
+@media(max-width:1050px){
+  .canvas-wrap{height:auto;min-height:670px}
+  .graph-area{flex:1 0 380px}
+  .canvas-wrap > .legend,.network-filters,.status-legend{flex-shrink:0}
+  .toolbar{height:auto;min-height:69px;flex-wrap:wrap;padding:12px}
+  .tools{flex-wrap:wrap;min-width:0;max-width:100%}
+  .sidebar.right > div{min-width:0}
+}
+@media(max-width:680px){
+  .canvas-wrap{min-height:0}
+  .graph-area{flex:0 0 380px}
+  .sidebar.right{display:block;overflow:visible}
+  .metric-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

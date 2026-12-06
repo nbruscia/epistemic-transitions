@@ -304,7 +304,7 @@
   window.addEventListener('resize',()=>positions={});
   // Clear is local-only; keep the other future Preserve tools inert.
   for(const control of $('preserve-actions').querySelectorAll('button,input')){
-    if(control.id==='clear')continue;
+    if(control.id==='clear'||control.id==='allow-transitions')continue;
     control.disabled=true;control.onclick=null;control.onchange=null;
   }
   updateTransitionControl();
