@@ -243,3 +243,15 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   fill: #202020 !important;
 }
 
+/* Keep selected Transitions black in Dynamic and Orbital. */
+.d3-viewport .node.condition.selected .main-circle,
+.d3-viewport .node.condition.selected .inner-circle {
+  stroke: #202020 !important;
+}
+
+/* Reserve red text for Responses, not Transition clusters. */
+.d3-viewport .node.condition .node-label {
+  fill: #202020 !important;
+}
+
+
