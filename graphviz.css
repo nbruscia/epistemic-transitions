@@ -157,6 +157,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .node-card h4 { font-size: 12px; margin: 18px 0 7px; }
 .node-card .question-note { padding: 9px 12px; border-left: 2px solid #aaa; background: #fff; }
 .d3-viewport .node.selected .main-circle { stroke: #333; stroke-width: 2; }
+/* Improve unselected Transition outlines without changing focus or status styles. */
+.d3-viewport .node.condition:not(.selected) .main-circle,
+.d3-viewport .node.condition:not(.selected) .inner-circle { stroke: #999; }
 .d3-viewport .node.response.selected .main-circle { stroke: #d32f2f; }
 .d3-viewport .node.selected .inner-circle { stroke: none; }
 .d3-viewport .node.condition.emerging .main-circle,
