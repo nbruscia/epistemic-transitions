@@ -72,6 +72,12 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   fill: #202020 !important;
   font-weight: 400 !important;
 }
+
+/* Red Response labels in Hierarchy and Clustered. */
+.graphviz-layer g.node.response > text {
+  fill: #d32f2f !important;
+}
+
 .graphviz-layer g.node.transformation text {
   fill: #fff !important;
 }
