@@ -115,6 +115,7 @@
     else if(id==='parent'&&inventory.length)select.value=inventory[0].id;
   }
   function refresh() {
+    $('clear').disabled=Boolean(shared);
     ['parent','source','target'].forEach(populate);
     $('count-nodes').textContent=data.nodes.length;
     $('count-links').textContent=data.edges.length;
@@ -301,8 +302,9 @@
   $('restore').onclick=()=>{if(shared)return;if(confirm('Restore the six domains and initial transition inventory?')){local={nodes:[...fixedNodes],edges:[...initialEdges],interactions:[]};data=local;interactions=local.interactions;positions={};selected=null;saveLocal();refresh();}};
   $('clear').onclick=()=>{if(shared)return;if(confirm('Remove all contributed nodes, connections, and local interactions? The fixed inventory will remain.')){local={nodes:[...fixedNodes],edges:[...initialEdges],interactions:[]};data=local;interactions=local.interactions;positions={};selected=null;saveLocal();refresh();}};
   window.addEventListener('resize',()=>positions={});
-  // Keep the future Preserve tools visible but inert, including file changes.
+  // Clear is local-only; keep the other future Preserve tools inert.
   for(const control of $('preserve-actions').querySelectorAll('button,input')){
+    if(control.id==='clear')continue;
     control.disabled=true;control.onclick=null;control.onchange=null;
   }
   updateTransitionControl();

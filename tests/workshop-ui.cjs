@@ -52,16 +52,23 @@ const server=http.createServer((req,res)=>{
     assert(JSON.parse(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2'))).nodes.some(n=>n.id==='i-test'));
     await page.locator('#allow-transitions').check();await submit('condition','Local transition');
     async function preserve(){
-      for(const id of ['export-json','export-dot','export-svg','import-json','restore','clear']){
+      for(const id of ['export-json','export-dot','export-svg','import-json','restore']){
         assert(await page.locator('#'+id).isVisible());assert(await page.locator('#'+id).isDisabled());
       }
       const before=await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2'));
-      await page.evaluate(()=>{for(const b of document.getElementById('preserve-actions').querySelectorAll('button,input')){b.click();b.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));b.dispatchEvent(new Event('change'));if(b.onclick||b.onchange)throw Error('Preserve handler active');}});
+      await page.evaluate(()=>{for(const b of document.getElementById('preserve-actions').querySelectorAll('button,input')){if(b.id==='clear')continue;b.click();b.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));b.dispatchEvent(new Event('change'));if(b.onclick||b.onchange)throw Error('Preserve handler active');}});
       assert.equal(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')),before);
     }
     await preserve();
+    assert(await page.locator('#clear').isEnabled());
+    const beforeClear=await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2'));
+    page.once('dialog',d=>d.dismiss());await page.click('#clear');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')),beforeClear);
     async function join(id){page.once('dialog',d=>d.accept(id));await page.getByRole('button',{name:'Join shared session'}).click();await page.getByRole('button',{name:'Leave shared session'}).waitFor();}
     await join('test-session');assert(!(await page.locator('#allow-transitions').isChecked()));
+    assert(await page.locator('#clear').isVisible());assert(await page.locator('#clear').isDisabled());
+    await page.evaluate(()=>{document.getElementById('clear').click();document.getElementById('clear').onclick();});
+    assert.equal(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')),beforeClear);
     await preserve();
     assert.equal(await page.locator('#kind option[value=implication]').count(),0);await submit('response','Shared response');
     assert.deepEqual(await page.evaluate(()=>testWrites.map(n=>n.type)),['response']);
@@ -73,6 +80,11 @@ const server=http.createServer((req,res)=>{
     await page.locator('#allow-transitions').uncheck();
     await join('third-session');await page.getByRole('button',{name:'Leave shared session'}).click();assert(!(await page.locator('#allow-transitions').isChecked()));
     await page.locator('#allow-transitions').focus();await page.keyboard.press('Space');assert(await page.locator('#allow-transitions').isChecked());
+    assert(await page.locator('#clear').isEnabled());
+    page.once('dialog',d=>d.accept());await page.locator('#clear').focus();await page.keyboard.press('Enter');
+    const cleared=JSON.parse(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')));
+    assert(!cleared.nodes.some(n=>n.id==='legacy'||n.label==='Local response'));
+    assert(cleared.nodes.some(n=>n.id==='t1'));assert(cleared.nodes.some(n=>n.id==='inventory-t01'));
     await page.setViewportSize({width:390,height:844});
     const box=await page.locator('.transition-setting').boundingBox();assert(box.x>=0&&box.x+box.width<=390&&box.y+box.height<=844);
     assert.deepEqual(errors,[]);
