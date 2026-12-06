@@ -167,6 +167,7 @@
           const id=title?.textContent;
           if(!id)return;
           group.classList.add(typeById.get(id)||'condition');
+          group.classList.toggle('observed',nodeById.get(id)?.type==='condition'&&nodeById.get(id)?.status==='observed');
           if(typeById.get(id)!=='transformation')group.querySelectorAll('text').forEach(label=>label.setAttribute('dy','5'));
           const node=nodeById.get(id),shape=group.querySelector('ellipse');
           if(node&&shape&&(node.reinforcements||node.questions)){

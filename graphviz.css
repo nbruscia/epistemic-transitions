@@ -169,6 +169,8 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .d3-viewport .node.condition:not(.selected) .main-circle,
 .d3-viewport .node.condition:not(.selected) .inner-circle,
 .graphviz-layer g.node.condition:not(.selected) > ellipse { stroke: #999; stroke-width: .65; }
+.d3-viewport .node.condition.observed:not(.selected) .inner-circle,
+.graphviz-layer g.node.condition.observed:not(.selected) > ellipse:first-of-type { display: none; }
 .d3-viewport .node.condition.selected .node-label,
 .graphviz-layer g.node.condition.selected > text { fill: #d32f2f !important; }
 .d3-viewport .node.root.selected .main-circle,

@@ -155,6 +155,7 @@
         .classed('root',d=>d.type==='transformation')
         .classed('idea',d=>d.type!=='transformation')
         .classed('condition',d=>d.type==='condition')
+        .classed('observed',d=>d.type==='condition'&&d.status==='observed')
         .classed('emerging',d=>d.type==='condition'&&d.status==='emerging')
         .classed('response',d=>d.type==='response');
       nodeSelection.select('.main-circle').attr('r',d=>d.type==='transformation'?42:20)
