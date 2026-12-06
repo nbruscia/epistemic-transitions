@@ -200,9 +200,10 @@ const outerShape = group.querySelector('ellipse');
 if (outerShape) {
   const hitArea = outerShape.cloneNode(false);
 
-  hitArea.setAttribute('fill', 'transparent');
-  hitArea.setAttribute('stroke', 'none');
-  hitArea.setAttribute('pointer-events', 'all');
+// Keep the hit area completely invisible, even if CSS
+// applies additional styling to node ellipses.
+hitArea.style.setProperty('opacity', '0', 'important');
+hitArea.style.setProperty('pointer-events', 'all', 'important');
 
   group.appendChild(hitArea);
 }
