@@ -188,9 +188,34 @@
               mark.append(circle,label);group.append(mark);
             }
           }
-          group.setAttribute('role','button');group.setAttribute('tabindex','0');group.style.cursor='pointer';
-          group.addEventListener('click',()=>this.onSelect(id));
-          group.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();this.onSelect(id);}});
+
+group.setAttribute('role','button');
+group.setAttribute('tabindex','0');
+group.style.cursor='pointer';
+
+// Add an invisible clickable surface over the node.
+// This includes the outer ring of Observed Transitions.
+const outerShape = group.querySelector('ellipse');
+
+if (outerShape) {
+  const hitArea = outerShape.cloneNode(false);
+
+  hitArea.setAttribute('fill', 'transparent');
+  hitArea.setAttribute('stroke', 'none');
+  hitArea.setAttribute('pointer-events', 'all');
+
+  group.appendChild(hitArea);
+}
+
+group.addEventListener('click', () => this.onSelect(id));
+
+group.addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    this.onSelect(id);
+  }
+});
+
         });
         const responseIds=new Set(data.nodes.filter(n=>n.type==='response').map(n=>n.id));
         const responseEdges=new Set(data.edges.filter(e=>responseIds.has(e.from)||responseIds.has(e.to)).flatMap(e=>[e.from+'->'+e.to,e.from+'--'+e.to]));
