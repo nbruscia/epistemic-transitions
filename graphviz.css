@@ -172,7 +172,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .d3-viewport .node.condition.observed:not(.selected) .inner-circle,
 .graphviz-layer g.node.condition.observed > ellipse:first-of-type { display: none; }
 .d3-viewport .node.condition.selected .node-label,
-.graphviz-layer g.node.condition.selected > text { fill: #d32f2f !important; }
+.graphviz-layer g.node.condition.selected > text { fill: #202020 !important; }
 .d3-viewport .node.root.selected .main-circle,
 .graphviz-layer g.node.transformation.selected > ellipse,
 .graphviz-layer g.node.transformation.selected > polygon,
@@ -251,8 +251,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 /* Observed Transitions always have a single circle. */
 .d3-viewport .node.condition.observed .inner-circle {
   display: none !important;
-}
-
 }
 
 /* Reserve red text for Responses, not Transition clusters. */
