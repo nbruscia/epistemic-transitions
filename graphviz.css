@@ -236,3 +236,10 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .sidebar.right{display:block;overflow:visible}
   .metric-row{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Keep Transition labels black in Dynamic and Orbital views,
+   including when selected or highlighted. */
+.d3-viewport .node.condition .node-label {
+  fill: #202020 !important;
+}
+
