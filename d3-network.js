@@ -168,6 +168,15 @@
       const showTransitionDetail=this.transitionDetail;
       nodeSelection.select('.node-label').each(function(d){
         const text=d3.select(this);text.attr('transform',null).style('text-anchor',null);text.selectAll('*').remove();
+        if(d.clusterHome){
+          // Keep compact packing readable; the complete title remains in Interpret.
+          text.attr('y',36).attr('fill','#202020').text(d.label);
+          if(text.node().getComputedTextLength()>80){
+            let short=d.label;
+            do{short=short.slice(0,-1);text.text(short+'…');}while(short&&text.node().getComputedTextLength()>80);
+          }
+          return;
+        }
         if((showTransitionDetail&&d.type==='condition')||d.type==='response'){
           text.attr('y',null).attr('fill','#202020').text(null);
           // Measure actual glyph widths, retaining the complete title.

@@ -31,21 +31,23 @@
       groups.get(home).push(n);
     }
     const expanded=groups.has(selected)?selected:homeById.get(selected);
-    const offsets=new Map();let radius=0;
+    const offsets=new Map();let radius=0,enclosure=null;
     if(groups.has(expanded)){
-      const circles=groups.get(expanded).slice().sort((a,b)=>a.id.localeCompare(b.id)).map(n=>({
-        id:n.id,r:Math.hypot(76,25+Math.ceil(n.label.length/22)*12)
-      }));
+      // Pack around the Transition itself, with compact label-aware footprints.
+      const center={id:expanded,r:54};
+      const circles=[center,...groups.get(expanded).slice().sort((a,b)=>a.id.localeCompare(b.id)).map(n=>({id:n.id,r:48}))];
       d3.packSiblings(circles);
-      const enclosing=d3.packEnclose(circles);radius=enclosing.r;
-      for(const c of circles)offsets.set(c.id,{x:c.x-enclosing.x+radius+72,y:c.y-enclosing.y});
+      const enclosing=d3.packEnclose(circles);
+      enclosure={x:enclosing.x-center.x,y:enclosing.y-center.y,r:enclosing.r+8};
+      radius=Math.hypot(enclosure.x,enclosure.y)+enclosure.r;
+      for(const c of circles)if(c!==center)offsets.set(c.id,{x:c.x-center.x,y:c.y-center.y});
     }
     const nodes=graph.nodes.filter(n=>!groups.has(homeById.get(n.id))||homeById.get(n.id)===expanded)
       .map(n=>({...n,responseCount:groups.get(n.id)?.length||0,
         clusterHome:groups.has(homeById.get(n.id))?homeById.get(n.id):null,
         clusterOffset:offsets.get(n.id)||null,
-        clusterRadius:n.id===expanded?radius*2+110:0,
-        enclosure:n.id===expanded?{x:radius+36,y:0,r:radius+76}:null}));
+        clusterRadius:n.id===expanded?radius:0,
+        enclosure:n.id===expanded?enclosure:null}));
     const ids=new Set(nodes.map(n=>n.id));
     return {nodes,edges:graph.edges.filter(e=>ids.has(e.from)&&ids.has(e.to)),expanded:groups.has(expanded)?expanded:null};
   }

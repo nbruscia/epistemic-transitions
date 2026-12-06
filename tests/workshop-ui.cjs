@@ -4,6 +4,10 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..');
 const fixture={nodes:[{id:'legacy',type:'condition',label:'Legacy transition'}, {id:'unknown',type:'condition',label:'Unknown status',status:'future'}, {id:'i-test',type:'implication',label:'Existing implication'}],edges:[],interactions:[]};
+for(let i=0;i<5;i++){
+  fixture.nodes.push({id:'packed-'+i,type:'response',label:'A longer proposed educational response '+i});
+  fixture.edges.push({from:'legacy',to:'packed-'+i});
+}
 const server=http.createServer((req,res)=>{
   const file=path.join(root,req.url.split('?')[0]==='/'?'index.html':req.url.split('?')[0]);
   res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html');
@@ -35,6 +39,12 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('#parent').inputValue(),'legacy');
     assert.equal(await page.locator('#source').innerHTML(),linksBefore);
     assert(await page.locator('.d3-nodes .node').count()>6);
+    const outlines=await page.locator('.d3-viewport .node.condition:not(.selected) .main-circle').evaluateAll(es=>es.map(e=>[getComputedStyle(e).stroke,getComputedStyle(e).strokeWidth]));
+    assert(outlines.every(([color,width])=>color==='rgb(153, 153, 153)'&&width==='0.65px'));
+    await page.evaluate(()=>[...document.querySelectorAll('.d3-nodes .node')].find(n=>n.__data__.id==='legacy').dispatchEvent(new MouseEvent('click',{bubbles:true})));
+    assert.equal(await page.locator('.cluster-member').count(),5);
+    assert(await page.locator('.cluster-member .node-label').evaluateAll(es=>es.every(e=>e.getComputedTextLength()<=80)));
+    await page.locator('.canvas-wrap').screenshot({path:require('node:os').tmpdir()+'/workshop-cluster.png'});
     await page.locator('#allow-transitions').check();
     await page.selectOption('#kind','condition');
     await page.fill('#label','Draft stays');await page.fill('#detail','Retain draft');
