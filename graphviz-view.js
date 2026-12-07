@@ -118,6 +118,18 @@ if (
     }
     select(id){
       const linked=new Set(id?[id]:[]);
+      
+const secondaryDomains = new Set();
+
+if (id) {
+  for (const edge of this.edges || []) {
+    if (!edge.domainSecondary) continue;
+
+    if (edge.from === id) secondaryDomains.add(edge.to);
+    if (edge.to === id) secondaryDomains.add(edge.from);
+  }
+}
+
       for(const edge of this.edges||[]){
 
 if (edge.from === id && !edge.domainSecondary) linked.add(edge.to);
@@ -129,6 +141,13 @@ if (edge.to === id && !edge.domainSecondary) linked.add(edge.from);
         const nodeId=title?.textContent;
         group.classList.toggle('selected',Boolean(id&&nodeId===id));
         group.classList.toggle('focus-dim',Boolean(id&&!linked.has(nodeId)));
+        
+group.classList.toggle(
+  'secondary-domain-focus',
+  group.classList.contains('transformation') &&
+  secondaryDomains.has(nodeId)
+);
+
         if(id&&nodeId===id)group.parentNode.appendChild(group);
       });
       this.layer.querySelectorAll('g.edge').forEach(group=>{
