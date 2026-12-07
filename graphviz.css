@@ -289,3 +289,16 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 
 
+/* Secondary Domain circles when a Transition is selected */
+
+/* Dynamic and Orbital */
+.d3-viewport .node.root.secondary-domain-focus.focus-dim,
+.d3-viewport.orbital .node.root.secondary-domain-focus.focus-dim {
+  opacity: 0.70;
+}
+
+/* Hierarchy and Clustered */
+.graphviz-layer g.node.transformation.secondary-domain-focus.focus-dim {
+  opacity: 0.70;
+}
+
