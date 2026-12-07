@@ -314,9 +314,31 @@ this.nodeSelection
 
     tick() {
       this.positionResponses();
-      if(this.edgeSelection)this.edgeSelection
-        .attr('x1',d=>d.source.x).attr('y1',d=>d.source.y)
-        .attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+
+if (this.edgeSelection) {
+  const edgePoint = (a, b, radius) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const distance = Math.hypot(dx, dy);
+
+    if (!distance) return { x: a.x, y: a.y };
+
+    const offset = Math.min(radius, distance / 2);
+    return {
+      x: a.x + (dx / distance) * offset,
+      y: a.y + (dy / distance) * offset
+    };
+  };
+
+  const radius = node => node.type === 'transformation' ? 42 : 20;
+
+  this.edgeSelection
+    .attr('x1', d => edgePoint(d.source, d.target, radius(d.source)).x)
+    .attr('y1', d => edgePoint(d.source, d.target, radius(d.source)).y)
+    .attr('x2', d => edgePoint(d.target, d.source, radius(d.target)).x)
+    .attr('y2', d => edgePoint(d.target, d.source, radius(d.target)).y);
+}
+
       if(this.nodeSelection)this.nodeSelection.attr('transform',d=>`translate(${d.x||0} ${d.y||0})`);
     }
 
