@@ -323,7 +323,9 @@ $('allow-links').addEventListener('change', e => {
   window.addEventListener('resize',()=>positions={});
   // Clear is local-only; keep the other future Preserve tools inert.
   for(const control of $('preserve-actions').querySelectorAll('button,input')){
-    if(control.id==='clear'||control.id==='allow-transitions')continue;
+   
+if(['clear','allow-transitions','allow-links'].includes(control.id))continue;
+
     control.disabled=true;control.onclick=null;control.onchange=null;
   }
 updateTransitionControl();
