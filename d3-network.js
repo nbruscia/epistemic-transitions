@@ -263,6 +263,21 @@ const edges = data.edges
       const id=this.selected;
       this.viewport.classed('has-selection',Boolean(id));
       const linked=new Set(id?[id]:[]);
+       
+const secondaryDomains = new Set();
+
+if (id) {
+  for (const edge of this.edgeSelection?.data() || []) {
+    if (!edge.domainSecondary) continue;
+
+    const from = edge.source?.id || edge.source;
+    const to = edge.target?.id || edge.target;
+
+    if (from === id) secondaryDomains.add(to);
+    if (to === id) secondaryDomains.add(from);
+  }
+}
+
       if(id)for(const edge of this.edgeSelection?.data()||[]){
         const from=edge.source?.id||edge.source,to=edge.target?.id||edge.target;
 
@@ -282,8 +297,14 @@ if (to === id && !edge.domainSecondary) linked.add(from);
       }
       this.nodeSelection.select('.response-link-ring')
         .attr('display',d=>responseRelated.has(d.id)?null:'none');
-      this.nodeSelection.classed('selected',d=>d.id===id)
-        .classed('focus-dim',d=>Boolean(id)&&!linked.has(d.id));
+     
+this.nodeSelection
+  .classed('selected', d => d.id === id)
+  .classed('secondary-domain-focus', d =>
+    d.type === 'transformation' && secondaryDomains.has(d.id)
+  )
+  .classed('focus-dim', d => Boolean(id) && !linked.has(d.id));
+
       // Paint the selected node, labels and markers above neighboring nodes.
       this.nodeSelection.filter(d=>d.id===id).raise();
       if(this.edgeSelection)this.edgeSelection
