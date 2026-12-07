@@ -36,7 +36,9 @@ const initialEdges = inventory.flatMap(n =>
   local.nodes=[...fixedNodes,...local.nodes.filter(n=>!fixedIds.has(n.id))];
   local.edges=[...initialEdges,...local.edges.filter(e=>!initialEdges.some(s=>(s.from===e.from&&s.to===e.to)||(s.from===e.to&&s.to===e.from)))];
   let data=local, interactions=local.interactions, mode='organic', selected=null, positions={}, dragging=null, shared=null, session='';
-  let visibility='domains', statusFilter='all';
+  
+let visibility='domains', statusFilter='all', domainFilter='all';
+
   // Interface preference only: never synchronized or used as authorization.
   let localAllowTransitions=false, allowTransitions=false;
   let allowLinks=false;
@@ -94,6 +96,35 @@ $('allow-links').addEventListener('change', e => {
 });
 
   const visibleGraph=()=>{
+    
+if (domainFilter !== 'all') {
+  const transitionIds = new Set(
+    data.edges
+      .filter(e => e.from === domainFilter || e.to === domainFilter)
+      .map(e => e.from === domainFilter ? e.to : e.from)
+      .filter(id => {
+        const node = nodeBy(id);
+        return node?.type === 'condition' &&
+          (statusFilter === 'all' || node.status === statusFilter);
+      })
+  );
+
+  const homes = window.EpistemicResponseClusters.homes(data);
+
+  const nodes = data.nodes.filter(n =>
+    n.id === domainFilter ||
+    transitionIds.has(n.id) ||
+    (n.type === 'response' && transitionIds.has(homes.get(n.id)))
+  );
+
+  const ids = new Set(nodes.map(n => n.id));
+
+  return {
+    nodes: nodes.map(n => ({...n, ...reactionSummary(n.id)})),
+    edges: data.edges.filter(e => ids.has(e.from) && ids.has(e.to))
+  };
+}
+
     const homes=window.EpistemicResponseClusters.homes(data);
     const nodes=data.nodes.filter(n=>{
       if(visibility==='domains')return domainIds.has(n.id);
@@ -298,6 +329,29 @@ $('allow-links').addEventListener('change', e => {
   const filterBar=document.createElement('div');filterBar.className='network-filters';
   filterBar.innerHTML='<label for="visibility-filter">Show</label><select id="visibility-filter" aria-label="Network visibility"><option value="domains" selected>Domains only</option><option value="transitions">Domains + Transitions / Responses</option><option value="all">Complete network</option></select><label for="status-filter">Transition status</label><select id="status-filter" aria-label="Filter transition status"><option value="all">All statuses</option><option value="observed">Observed</option><option value="emerging">Emerging</option><option value="anticipated">Anticipated</option></select>';
   document.querySelector('.toolbar').after(filterBar);
+  
+const domainLabel = document.createElement('label');
+domainLabel.htmlFor = 'domain-filter';
+domainLabel.textContent = 'Domain';
+
+const domainSelect = document.createElement('select');
+domainSelect.id = 'domain-filter';
+domainSelect.setAttribute('aria-label', 'Filter by Domain');
+
+domainSelect.add(new Option('All Domains', 'all'));
+
+seed.forEach(domain => {
+  domainSelect.add(new Option(domain.label, domain.id));
+});
+
+filterBar.append(domainLabel, domainSelect);
+
+domainSelect.addEventListener('change', e => {
+  domainFilter = e.target.value;
+  selected = null;
+  refresh();
+});
+
   $('visibility-filter').addEventListener('change',e=>{visibility=e.target.value;refresh();});
   $('status-filter').addEventListener('change',e=>{statusFilter=e.target.value;refresh();});
   $('structured').textContent='Hierarchy';
