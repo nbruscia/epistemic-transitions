@@ -96,11 +96,11 @@
         if(ids.has(edge.from)&&ids.has(edge.to)&&edge.from!==edge.to){
           const action=data.nodes.some(n=>(n.id===edge.from||n.id===edge.to)&&n.type==='response');
           
+
 const attrs = action
   ? ['color="' + actionColor + '"', 'penwidth="1.7"']
-  : edge.domainSecondary
-    ? ['color="#b8b8b8"', 'style="dashed"', 'penwidth="1.0"']
-    : [];
+  : [];
+
 
           // Keep cross-links visible without letting them change ranks.
         
