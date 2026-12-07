@@ -134,18 +134,6 @@ if (edge.to === id && !edge.domainSecondary) linked.add(edge.from);
       this.layer.querySelectorAll('g.edge').forEach(group=>{
         const title=group.querySelector('title')?.textContent||'';
         
-const secondaryEdges = new Set(
-  data.edges
-    .filter(e => e.domainSecondary)
-    .flatMap(e => [e.from + '->' + e.to, e.from + '--' + e.to])
-);
-
-this.layer.querySelectorAll('g.edge').forEach(group => {
-  group.classList.toggle(
-    'domain-secondary',
-    secondaryEdges.has(group.querySelector('title')?.textContent)
-  );
-});
 
         const touching=Boolean(id&&(title.startsWith(id+'->')||title.endsWith('->'+id)||title.startsWith(id+'--')||title.endsWith('--'+id)));
         group.classList.toggle('focus-linked',touching);
@@ -249,6 +237,20 @@ group.addEventListener('keydown', event => {
         const responseIds=new Set(data.nodes.filter(n=>n.type==='response').map(n=>n.id));
         const responseEdges=new Set(data.edges.filter(e=>responseIds.has(e.from)||responseIds.has(e.to)).flatMap(e=>[e.from+'->'+e.to,e.from+'--'+e.to]));
         this.layer.querySelectorAll('g.edge').forEach(group=>group.classList.toggle('response-link',responseEdges.has(group.querySelector('title')?.textContent)));
+        
+const secondaryEdges = new Set(
+  data.edges
+    .filter(e => e.domainSecondary)
+    .flatMap(e => [e.from + '->' + e.to, e.from + '--' + e.to])
+);
+
+this.layer.querySelectorAll('g.edge').forEach(group => {
+  group.classList.toggle(
+    'domain-secondary',
+    secondaryEdges.has(group.querySelector('title')?.textContent)
+  );
+});
+
         this.select(this.selected);
       }catch(error){
         if(token!==this.token)return;
