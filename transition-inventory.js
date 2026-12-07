@@ -6,7 +6,7 @@
     ['T02','Automation of Expertise','Computational systems are assuming tasks previously dependent on specialized technical knowledge and professional experience.','emerging',['t1','t3','t6']],
     ['T03','Information Saturation','The expanding availability of information and generated content is changing how knowledge is discovered, evaluated, and trusted.','observed',['t1','t5']],
     ['T04','Changing Standards of Authorship','AI-assisted production is challenging distinctions between original work, assistance, attribution, and intellectual ownership.','observed',['t1','t5','t6']],
-    ['T05','Changing Student Preparedness','Differences in prior educational experiences, technical competencies, and learning expectations are creating new challenges for architectural instruction.','observed',['t1','t6']],
+    ['T05','Changing Student Preparedness','Differences in prior educational experiences, technical competencies, and learning expectations are creating new challenges for architectural instruction.','observed',['t6','t1']],
     ['T06','Material Resource Constraints','Resource availability, extraction impacts, and supply-chain vulnerabilities are drawing attention to the material consequences of construction.','observed',['t2','t3']],
     ['T07','Building Decarbonization','Environmental performance expectations increasingly include embodied carbon and construction-related emissions alongside operational energy.','observed',['t2','t3','t6']],
     ['T08','Adaptive Reuse and Retention','Extending the useful lives of existing buildings is gaining importance relative to demolition and replacement.','emerging',['t2','t4','t5']],
@@ -31,7 +31,7 @@
     ['T27','Economic Pressures on Education','Costs, enrollment patterns, funding, and perceptions of degree value are influencing academic programs.','observed',['t6','t1']],
     ['T28','Changing Professional Authority','Technology and evolving delivery models are altering the distribution of expertise and decisions across architectural practice.','emerging',['t6','t1','t3']],
     ['T29','Evolving Accreditation Expectations','Professional education is responding to changing expectations for competencies, ethical responsibilities, and preparation for practice.','emerging',['t6','t1']],
-    ['T30','Expansion of Architectural Agency','Environmental, technological, and social changes may create roles for architects beyond conventional design services.','anticipated',['t6','t4','t2']]
+    ['T30','Expansion of Architectural Agency','Environmental, technological, and social changes may create roles for architects beyond conventional design services.','anticipated',['t1','t4','t2','t6']]
   ];
   window.EpistemicInventory = rows.map(([code,label,detail,status,domains])=>({
     id:'inventory-'+code.toLowerCase(), code, label, detail, status,
