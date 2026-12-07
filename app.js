@@ -30,6 +30,7 @@
   let visibility='domains', statusFilter='all';
   // Interface preference only: never synchronized or used as authorization.
   let localAllowTransitions=false, allowTransitions=false;
+  let allowLinks=false;
   const d3Renderer=window.EpistemicD3?new window.EpistemicD3(svg,id=>{selected=id;refresh();}):null;
   const status=document.querySelector('header .status');
   const toolbar=document.querySelector('.tools');
@@ -66,6 +67,23 @@
     if(!shared)localAllowTransitions=allowTransitions;
     updateTransitionControl();
   });
+  
+function updateLinkControl() {
+  $('allow-links').checked = allowLinks;
+
+  // Disable the controls, but keep the section visible.
+  $('source').disabled = !allowLinks;
+  $('target').disabled = !allowLinks;
+  $('link').disabled = !allowLinks;
+
+  $('link-ideas-section').style.opacity = allowLinks ? '1' : '0.4';
+}
+
+$('allow-links').addEventListener('change', e => {
+  allowLinks = e.target.checked;
+  updateLinkControl();
+});
+
   const visibleGraph=()=>{
     const homes=window.EpistemicResponseClusters.homes(data);
     const nodes=data.nodes.filter(n=>{
@@ -226,7 +244,7 @@
     try{
       const {connectWorkshop}=await import('./firebase-collaboration.js');
       const connection=await connectWorkshop(id,mergeRemote,err=>showStatus('Firestore: '+err.message,true));
-      shared=connection;session=id;sessionButton.textContent='Leave shared session';showStatus('● Shared session: '+id);
+      shared=connection;session=id;sessionButton.textContent='Leave shared session';allowLinks=false;updateLinkControl();showStatus('● Shared session: '+id);
       allowTransitions=false;updateTransitionControl();
       $('timeline').textContent='Shared session '+id+'. The six domains are fixed; contributions and connections synchronize between browsers. Existing entries are immutable. Preserve tools are future/admin features.';
     }catch(err){showStatus('Connection failed: '+err.message,true);alert('Could not join the shared session: '+err.message+'\n\nPlease check the Firestore rules and Firebase configuration.');}
@@ -257,6 +275,7 @@
     }catch(err){alert('Contribution was not saved: '+err.message);}finally{button.disabled=false;}
   });
   $('link').addEventListener('click',async()=>{
+  if(!allowLinks)return;
     const from=$('source').value,to=$('target').value;if(from===to)return alert('Choose different nodes.');
     if(data.edges.some(e=>(e.from===from&&e.to===to)||(e.from===to&&e.to===from)))return alert('These nodes are already connected.');
     try{if(shared)await shared.addEdge(from,to);else{local.edges.push({from,to,secondary:true});saveLocal();refresh();}}catch(err){alert('Connection was not saved: '+err.message);}
@@ -307,6 +326,7 @@
     if(control.id==='clear'||control.id==='allow-transitions')continue;
     control.disabled=true;control.onclick=null;control.onchange=null;
   }
-  updateTransitionControl();
-  initPositions();refresh();tick();
+updateTransitionControl();
+updateLinkControl();
+initPositions();refresh();tick();
 })();
