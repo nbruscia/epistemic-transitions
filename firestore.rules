@@ -6,24 +6,23 @@ service cloud.firestore {
       return request.auth != null && d.createdBy == request.auth.uid
         && d.contributorName is string && d.contributorName.size() > 0
         && d.contributorName.size() <= 40
-        && d.contributorName.matches('.*[^ ].*') && d.createdAt == request.time;
+        && d.contributorName == d.contributorName.trim()
+        && d.createdAt == request.time;
     }
     match /workshops/{workshopId} {
       allow read: if request.auth != null;
       allow write: if false;
-      function target(nodeId) {
-        return nodeId in ['t1','t2','t3','t4','t5','t6','inventory-t01','inventory-t02','inventory-t03','inventory-t04','inventory-t05','inventory-t06','inventory-t07','inventory-t08','inventory-t09','inventory-t10','inventory-t11','inventory-t12','inventory-t13','inventory-t14','inventory-t15','inventory-t16','inventory-t17','inventory-t18','inventory-t19','inventory-t20','inventory-t21','inventory-t22','inventory-t23','inventory-t24','inventory-t25','inventory-t26','inventory-t27','inventory-t28','inventory-t29','inventory-t30']
-          || (exists(/databases/$(database)/documents/workshops/$(workshopId)/nodes/$(nodeId))
-            && get(/databases/$(database)/documents/workshops/$(workshopId)/nodes/$(nodeId)).data.type in ['condition','response']);
-      }
       match /nodes/{nodeId} {
         allow read: if request.auth != null;
         allow create: if attributed(request.resource.data)
+          && request.resource.data.keys().hasAll(['label','detail','type','createdBy','createdAt','contributorName'])
           && request.resource.data.keys().hasOnly(['label','detail','type','status','createdBy','createdAt','contributorName'])
           && request.resource.data.label is string && request.resource.data.label.size() > 0 && request.resource.data.label.size() <= 100
           && request.resource.data.detail is string && request.resource.data.detail.size() <= 2000
-          && request.resource.data.type in ['condition','response']
-          && (request.resource.data.type != 'condition' || request.resource.data.status in ['observed','emerging','anticipated']);
+          && request.resource.data.type in ['condition','implication','response']
+          && (!request.resource.data.keys().hasAny(['status'])
+            || (request.resource.data.type == 'condition'
+              && request.resource.data.status in ['observed','emerging','anticipated']));
         allow update, delete: if false;
       }
       match /edges/{edgeId} {
@@ -36,25 +35,40 @@ service cloud.firestore {
       }
       match /interactions/{interactionId} {
         allow read: if request.auth != null;
+        // Slot 1 retains the historical ID; every additional slot is separate.
+        function questionId(nodeId, slot) {
+          return request.auth.uid + '-question-' + nodeId
+            + (slot == 1 ? '' : '-q' + string(slot));
+        }
+        function questionPath(nodeId, slot) {
+          return /databases/$(database)/documents/workshops/$(workshopId)/interactions/$(questionId(nodeId, slot));
+        }
+        function differentQuestion(nodeId, slot, note) {
+          return !existsAfter(questionPath(nodeId, slot))
+            || getAfter(questionPath(nodeId, slot)).data.get('note', '').trim().lower() != note.lower();
+        }
         function validQuestion(d) {
           return d.note.size() > 0 && d.note.size() <= 1000
-            && d.note.matches('^[^ ].*[^ ]$|^[^ ]$')
+            && d.note == d.note.trim()
             && (
-          (interactionId == request.auth.uid + '-question-' + d.nodeId
-            && (!existsAfter(/databases/$(database)/documents/workshops/$(workshopId)/interactions/$(request.auth.uid + '-question-' + d.nodeId + '-q2')) || getAfter(/databases/$(database)/documents/workshops/$(workshopId)/interactions/$(request.auth.uid + '-question-' + d.nodeId + '-q2')).data.get('note', '').lower() != d.note.lower())) ||
-          (interactionId == request.auth.uid + '-question-' + d.nodeId + '-q2'
-            && exists(/databases/$(database)/documents/workshops/$(workshopId)/interactions/$(request.auth.uid + '-question-' + d.nodeId))
-            && (!existsAfter(/databases/$(database)/documents/workshops/$(workshopId)/interactions/$(request.auth.uid + '-question-' + d.nodeId)) || getAfter(/databases/$(database)/documents/workshops/$(workshopId)/interactions/$(request.auth.uid + '-question-' + d.nodeId)).data.get('note', '').lower() != d.note.lower()))
+            (interactionId == questionId(d.nodeId, 1)
+              && differentQuestion(d.nodeId, 2, d.note)) ||
+            (interactionId == questionId(d.nodeId, 2)
+              && exists(questionPath(d.nodeId, 1))
+              && differentQuestion(d.nodeId, 1, d.note))
             );
         }
         allow create: if attributed(request.resource.data)
+          && request.resource.data.keys().hasAll(['nodeId','kind','note','createdBy','createdAt','contributorName'])
           && request.resource.data.keys().hasOnly(['nodeId','kind','note','createdBy','createdAt','contributorName'])
-          && request.resource.data.nodeId is string && request.resource.data.note is string
-          && target(request.resource.data.nodeId)
+          && request.resource.data.nodeId is string
+          && request.resource.data.nodeId.size() > 0 && request.resource.data.nodeId.size() <= 128
+          && request.resource.data.kind in ['reinforce','question']
+          && request.resource.data.note is string && request.resource.data.note.size() <= 1000
           && ((request.resource.data.kind == 'reinforce'
-                && interactionId == request.auth.uid + '-reinforce-' + request.resource.data.nodeId
-                && request.resource.data.note == '')
+                && interactionId == request.auth.uid + '-reinforce-' + request.resource.data.nodeId)
             || (request.resource.data.kind == 'question' && validQuestion(request.resource.data)));
+        // Deliberate tightening: retain every submitted record unchanged.
         allow update, delete: if false;
       }
     }

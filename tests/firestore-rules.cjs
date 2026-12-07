@@ -57,6 +57,29 @@ const config=require('../workshop-config.js'),policy=require('../interaction-pol
     await assertSucceeds(setDoc(doc(another,base+policy.questionId('another-uid',nodeId,1)),{...record('Same initials, different participant'),createdBy:'another-uid'}));
     await assertSucceeds(setDoc(doc(db,'workshops/pilot-2026-v2/edges/new-edge'),{from:nodeId,to:'new-response',createdBy:uid,contributorName:'NB',createdAt:serverTimestamp()}));
     await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(),base+'unauth'),record('No auth')));
+    // Preserve the deployed rules' node/status permissions and validation bounds.
+    const nodeRecord={label:'Existing permissions',detail:'',type:'condition',createdBy:uid,contributorName:'NB',createdAt:serverTimestamp()};
+    const nodeRef=id=>doc(db,'workshops/pilot-2026-v2/nodes/'+id);
+    await assertSucceeds(setDoc(nodeRef('optional-status'),nodeRecord));
+    await assertSucceeds(setDoc(nodeRef('implication'),{...nodeRecord,type:'implication'}));
+    await assertFails(setDoc(nodeRef('domain'),{...nodeRecord,type:'transformation'}));
+    await assertFails(setDoc(nodeRef('invalid-status'),{...nodeRecord,status:'invalid'}));
+    await assertFails(setDoc(nodeRef('response-status'),{...nodeRecord,type:'response',status:'observed'}));
+    await assertFails(setDoc(nodeRef('extra-field'),{...nodeRecord,admin:true}));
+    await assertFails(setDoc(nodeRef('wrong-owner'),{...nodeRecord,createdBy:'another-uid'}));
+    await assertFails(setDoc(nodeRef('old-time'),{...nodeRecord,createdAt:new Date('2020-01-01')}));
+    await assertFails(setDoc(nodeRef('blank-name'),{...nodeRecord,contributorName:'  '}));
+    await assertFails(deleteDoc(nodeRef('optional-status')));
+    await assertFails(setDoc(doc(db,'workshops/pilot-2026-v2'),{configuration:'not editable'}));
+    for(const id of ['', 'x'.repeat(129)])await assertFails(setDoc(doc(db,base+policy.questionId(uid,id,1)),{...record('Invalid node ID'),nodeId:id}));
+    // No new target-existence restriction: the deployed rules accept any valid ID.
+    const maxId='x'.repeat(128);
+    await assertSucceeds(setDoc(doc(db,base+policy.questionId(uid,maxId,1)),{...record('Valid bounded ID'),nodeId:maxId}));
+    const unnamed={...nodeRecord};delete unnamed.contributorName;
+    await assertFails(setDoc(nodeRef('missing-contributor'),unnamed));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'workshops/pilot-2026-v2/nodes/optional-status')));
+    await assertFails(setDoc(ref(db,1),{note:'Cannot revise legacy question',createdAt:serverTimestamp()},{merge:true}));
+    console.log('PASS deployed-rule compatibility: optional status, implications, domain prohibition, field allowlists, UID/timestamps, name requirement, ID bounds, authenticated reads, immutable records/configuration.');
     console.log('PASS Firestore emulator: concurrent limit, duplicate clicks/notes, immutable legacy first slot, one reinforce, attribution, sessions, denied third/arbitrary IDs/overwrites/deletes/impersonation.');
   }finally{await env.cleanup();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
