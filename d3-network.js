@@ -75,7 +75,9 @@
       this.simulation
         .force('x',d3.forceX(n=>target(n,'x')).strength(n=>this.mode==='structured'?.36:n.type==='transformation'?.09:.012))
         .force('y',d3.forceY(n=>target(n,'y')).strength(n=>this.mode==='structured'?.30:n.type==='transformation'?.09:.012));
-      const spacing=this.mode==='organic'?1.18:1;
+       
+      const spacing=this.mode==='organic'?1.30:1;
+       
       this.simulation.force('link').distance(d=>(d.source.type==='transformation'?135:165)*spacing);
       this.simulation.force('charge').strength(d=>(d.type==='transformation'?-490:-270)*spacing);
       this.simulation.force('collision').radius(n=>(n.clusterRadius||(n.type==='transformation'?56:37))*spacing);
