@@ -6,7 +6,7 @@
     ['t3','Labor & Production','The human skills, technologies, organizations, and processes through which buildings are designed, manufactured, constructed, and maintained.'],
     ['t4','Habitation & Society',"The spatial organization of human habitation, including housing, accessibility, collective life, and architecture's relationship to social needs."],
     ['t5','Culture & Identity','Architecture as an expression and transmission of cultural knowledge, memory, identity, and situated building traditions.'],
-    ['t6','Agency & Practice','The professional, institutional, political, and ethical responsibilities through which architects participate in shaping the built environment.']
+    ['t6','Education & Practice','The professional, institutional, political, and ethical responsibilities through which architects participate in shaping the built environment.']
   ].map(([id,label,detail])=>({id,label,detail,type:'transformation'}));
   const inventory=window.EpistemicInventory||[];
   const fixedNodes=[...seed,...inventory];
