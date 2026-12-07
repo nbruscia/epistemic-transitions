@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',route=>{
       const url=route.request().url();
-      if(url.includes('firebase-collaboration.js'))return route.fulfill({contentType:'text/javascript',body:`export async function connectWorkshop(id,cb){if(id==='fail')throw Error('Test failure');cb(${JSON.stringify(fixture)});window.testWrites=[];return {uid:'test',disconnect(){},async addNode(n){window.testWrites.push(n);return 'fake-node'},async addEdge(){}}}`});
+      if(url.includes('firebase-collaboration.js'))return route.fulfill({contentType:'text/javascript',body:`export async function connectWorkshop(id,cb,onError,contributorName){cb(${JSON.stringify(fixture)});window.testWrites=[];return {uid:'test',contributorName,disconnect(){},async addNode(n){window.testWrites.push({...n,contributorName,createdBy:'test'});return 'fake-node'},async addEdge(){}}}`});
       if(url.includes('cdn.jsdelivr.net/npm/d3@7/'))return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(process.env.D3_TEST_FILE,'utf8')});
       if(url.startsWith('http://127.0.0.1:'))return route.continue();
       return route.abort();
@@ -66,7 +66,7 @@ const server=http.createServer((req,res)=>{
         assert(await page.locator('#'+id).isVisible());assert(await page.locator('#'+id).isDisabled());
       }
       const before=await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2'));
-      await page.evaluate(()=>{for(const b of document.getElementById('preserve-actions').querySelectorAll('button,input')){if(b.id==='clear'||b.id==='allow-transitions')continue;b.click();b.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));b.dispatchEvent(new Event('change'));if(b.onclick||b.onchange)throw Error('Preserve handler active');}});
+      await page.evaluate(()=>{for(const b of document.getElementById('preserve-actions').querySelectorAll('button,input')){if(['clear','allow-transitions','allow-links'].includes(b.id))continue;b.click();b.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));b.dispatchEvent(new Event('change'));if(b.onclick||b.onchange)throw Error('Preserve handler active');}});
       assert.equal(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')),before);
     }
     await preserve();
@@ -74,8 +74,8 @@ const server=http.createServer((req,res)=>{
     const beforeClear=await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2'));
     page.once('dialog',d=>d.dismiss());await page.click('#clear');
     assert.equal(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')),beforeClear);
-    async function join(id){page.once('dialog',d=>d.accept(id));await page.getByRole('button',{name:'Join shared session'}).click();await page.getByRole('button',{name:'Leave shared session'}).waitFor();}
-    await join('test-session');assert(!(await page.locator('#allow-transitions').isChecked()));
+    async function join(id){await page.getByRole('button',{name:'Join shared session'}).click();await page.selectOption('#workshop-choice',id);await page.fill('#contributor-name','NB');await page.click('#join-confirm');await page.getByRole('button',{name:'Leave shared session'}).waitFor();}
+    await join('pilot-2026-v2');assert(!(await page.locator('#allow-transitions').isChecked()));
     assert(await page.locator('#clear').isVisible());assert(await page.locator('#clear').isDisabled());
     await page.evaluate(()=>{document.getElementById('clear').click();document.getElementById('clear').onclick();});
     assert.equal(await page.evaluate(()=>localStorage.getItem('epistemic-transitions-local-v2')),beforeClear);
@@ -85,10 +85,10 @@ const server=http.createServer((req,res)=>{
     await page.locator('#allow-transitions').check();await submit('condition','Shared transition');
     assert.deepEqual(await page.evaluate(()=>testWrites.map(n=>n.type)),['response','condition']);
     await page.getByRole('button',{name:'Leave shared session'}).click();assert(await page.locator('#allow-transitions').isChecked());
-    await join('second-session');assert(!(await page.locator('#allow-transitions').isChecked()));
+    await join('faculty-workshop-01');assert(!(await page.locator('#allow-transitions').isChecked()));
     await page.getByRole('button',{name:'Leave shared session'}).click();
     await page.locator('#allow-transitions').uncheck();
-    await join('third-session');await page.getByRole('button',{name:'Leave shared session'}).click();assert(!(await page.locator('#allow-transitions').isChecked()));
+    await join('faculty-workshop-02');await page.getByRole('button',{name:'Leave shared session'}).click();assert(!(await page.locator('#allow-transitions').isChecked()));
     await page.locator('#allow-transitions').focus();await page.keyboard.press('Space');assert(await page.locator('#allow-transitions').isChecked());
     assert(await page.locator('#clear').isEnabled());
     page.once('dialog',d=>d.accept());await page.locator('#clear').focus();await page.keyboard.press('Enter');

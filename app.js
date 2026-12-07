@@ -8,6 +8,9 @@
     ['t5','Culture & Identity','Architecture as an expression and transmission of cultural knowledge, memory, identity, and situated building traditions.'],
     ['t6','Education & Practice','The professional, institutional, political, and ethical responsibilities through which architects participate in shaping the built environment.']
   ].map(([id,label,detail])=>({id,label,detail,type:'transformation'}));
+  const config=window.EpistemicWorkshopConfig,policy=window.EpistemicInteractionPolicy;
+  const pendingInteractions=new Set();
+  let pendingWrites=0;
   const inventory=window.EpistemicInventory||[];
   const fixedNodes=[...seed,...inventory];
   
@@ -48,7 +51,7 @@ let visibility='domains', statusFilter='all', domainFilter='all';
   const sessionButton=document.createElement('button');
   sessionButton.className='secondary'; sessionButton.textContent='Join shared session';
   toolbar.prepend(sessionButton);
-  const showStatus=(message,isError=false)=>{status.style.display='block';status.textContent=(isError?'Error · ':'')+message;status.style.color=isError?'#202020':'#505050';};
+  const showStatus=(message,isError=false)=>{status.style.display='block';status.textContent=(shared?'Shared Session: '+config.workshops.find(w=>w.id===session)?.label+' · Contributor: '+shared.contributorName+' · ':'')+(isError?'Error · ':'')+message;status.style.color=isError?'#202020':'#505050';};
   const graphvizRenderer=window.EpistemicGraphviz
     ?new window.EpistemicGraphviz(document.querySelector('.graph-area'),id=>{selected=id;refresh();},err=>showStatus('Graphviz: '+err.message,true))
     :null;
@@ -198,32 +201,50 @@ if (domainFilter !== 'all') {
       const question=document.createElement('button');question.type='button';question.className='secondary';question.textContent='Question / Qualify';
       const ownId=shared?.uid||actor;
       if(interactions.some(i=>i.nodeId===n.id&&i.kind==='reinforce'&&(i.createdBy===ownId||i.actor===ownId))){reinforce.textContent='Reinforced ✓';reinforce.disabled=true;}
-      if(interactions.some(i=>i.nodeId===n.id&&i.kind==='question'&&(i.createdBy===ownId||i.actor===ownId)))question.textContent='Edit qualification';
+      const ownQuestions=policy.own(interactions,ownId,n.id,'question').length;
+      question.textContent='Question / Qualify ('+ownQuestions+'/'+config.questionLimit+')';
+      question.disabled=ownQuestions>=config.questionLimit||pendingInteractions.has('question:'+n.id);
+      reinforce.disabled=reinforce.disabled||pendingInteractions.has('reinforce:'+n.id);
+      if(ownQuestions>=config.questionLimit){const limit=document.createElement('p');limit.textContent='You have submitted the maximum of '+config.questionLimit+' questions for this node.';card.append(limit);}
       reinforce.addEventListener('click',()=>recordInteraction('reinforce',n.id));
       question.addEventListener('click',()=>recordInteraction('question',n.id));
       actions.append(reinforce,question);card.append(summary,actions);
       const notes=interactions.filter(i=>i.nodeId===n.id&&i.kind==='question'&&i.note);
-      if(notes.length){const heading=document.createElement('h4');heading.textContent='Questions and qualifications';card.append(heading);for(const entry of notes){const note=document.createElement('p');note.className='question-note';note.textContent=entry.note;card.append(note);}}
+      if(notes.length){const heading=document.createElement('h4');heading.textContent='Questions and qualifications';card.append(heading);for(const entry of notes){const note=document.createElement('p');note.className='question-note';note.textContent=(entry.contributorName?entry.contributorName+': ':'')+entry.note;card.append(note);}}
     }
     draw();
   }
   async function recordInteraction(kind,nodeId){
+    const key=kind+':'+nodeId;
+    if(pendingInteractions.has(key))return;
+    const connection=shared,ownId=connection?.uid||actor;
     let note='';
-    if(kind==='question'){
-      const entered=prompt('What is uncertain, contested, or in need of qualification? (Optional)');
-      if(entered===null)return;
-      note=entered.trim().slice(0,1000);
-    }
     try{
-      if(shared){await shared.addInteraction({kind,nodeId,note});showStatus('● Faculty interaction recorded in '+session+'.');}
+      const previous=policy.own(interactions,ownId,nodeId,kind);
+      if(kind==='question'){
+        if(previous.length>=config.questionLimit)throw Error('You have reached the question limit for this node.');
+        const entered=prompt('What is uncertain, contested, or in need of qualification?');
+        if(entered===null)return;
+        note=policy.validateQuestion(entered,previous);
+      }else if(previous.length)return;
+      pendingInteractions.add(key);sessionButton.disabled=true;refresh();
+      if(connection){await connection.addInteraction({kind,nodeId,note});}
       else{
-        const id=`${actor}:${kind}:${nodeId}`;
-        const previous=local.interactions.findIndex(i=>i.id===id);
-        const record={id,actor,kind,nodeId,note,createdAt:new Date().toISOString()};
-        if(previous>=0)local.interactions[previous]=record;else local.interactions.push(record);
-        interactions=local.interactions;saveLocal();refresh();
+        if(!navigator.locks)throw Error('Please use a current browser to save interactions safely.');
+        await navigator.locks.request('epistemic-local-interactions',async()=>{
+          const stored=JSON.parse(localStorage.getItem(storageKey)||'null');
+          if(stored?.interactions)local.interactions=stored.interactions;
+          const previous=policy.own(local.interactions,actor,nodeId,kind);
+          if(kind==='question')policy.validateQuestion(note,previous);
+          else if(previous.length)return;
+          const id=kind==='question'?crypto.randomUUID():actor+':reinforce:'+nodeId;
+          local.interactions.push({id,actor,kind,nodeId,note,createdAt:new Date().toISOString()});
+          interactions=local.interactions;saveLocal();
+        });
       }
-    }catch(error){alert('Could not record this interaction: '+error.message+'\n\nShared reactions require an additional Firestore security rule.');}
+      showStatus('Interaction saved.');
+    }catch(error){alert('Could not record this interaction: '+error.message);}
+    finally{pendingInteractions.delete(key);sessionButton.disabled=pendingInteractions.size>0||pendingWrites>0;refresh();}
   }
   function measure(){const rect=svg.getBoundingClientRect();return {w:Math.max(340,rect.width),h:Math.max(320,rect.height)};}
   function initPositions(){const{w,h}=measure();data.nodes.forEach((n,i)=>{if(!positions[n.id]){const angle=i*2.39996,r=n.type==='transformation'?Math.min(w,h)*.30:Math.min(w,h)*.17+Math.sqrt(i)*14;positions[n.id]={x:w/2+Math.cos(angle)*r,y:h/2+Math.sin(angle)*r,vx:0,vy:0};}});}
@@ -276,23 +297,49 @@ if (domainFilter !== 'all') {
     const edges=[...initialEdges,...remote.edges.filter(e=>ids.has(e.from)&&ids.has(e.to)&&!initialEdges.some(s=>(s.from===e.from&&s.to===e.to)||(s.from===e.to&&s.to===e.from)))];
     data={nodes,edges};interactions=remote.interactions||[];if(selected&&!ids.has(selected))selected=null;refresh();
   };
-  async function join(){
-    if(shared){shared.disconnect();shared=null;data=local;interactions=local.interactions;session='';allowTransitions=localAllowTransitions;updateTransitionControl();sessionButton.textContent='Join shared session';showStatus('● Browser-local session');refresh();return;}
-    const entry=prompt('Workshop session ID (3–40 lowercase letters, digits, hyphens):','pilot-2026');
-    if(entry===null)return;
-    const id=entry.trim().toLowerCase();sessionButton.disabled=true;showStatus('Connecting to Firestore…');
+  const joinDialog=document.createElement('dialog');joinDialog.className='workshop-dialog';
+  joinDialog.innerHTML='<form id="workshop-join-form"><h2>Join a workshop</h2><p>Select Workshop → Enter Name or Initials → Join Session</p><div class="field"><label for="workshop-choice">Workshop</label><select id="workshop-choice" required></select></div><div class="field"><label for="contributor-name">Your name or initials</label><input id="contributor-name" required autocomplete="off" maxlength="'+config.contributorNameLimit+'"></div><p class="small-note">Your name will accompany new contributions. Your anonymous identity stays in this browser; use this same browser when returning.</p><p id="join-preview" aria-live="polite"></p><p id="join-error" role="alert"></p><div class="footer-actions"><button type="button" class="secondary" id="join-cancel">Cancel</button><button type="submit" class="secondary" id="join-confirm">Join session</button></div></form>';
+  document.body.append(joinDialog);
+  for(const workshop of config.workshops)$('workshop-choice').add(new Option(workshop.label,workshop.id));
+  const nameKey=id=>'epistemic-contributor:'+id;
+  const updatePreview=()=>{$('join-preview').textContent=config.workshops.find(w=>w.id===$('workshop-choice').value)?.label+' · Contributor: '+($('contributor-name').value.trim()||'Enter your name or initials');};
+  const restoreName=()=>{try{$('contributor-name').value=localStorage.getItem(nameKey($('workshop-choice').value))||'';}catch{}updatePreview();};
+  $('workshop-choice').addEventListener('change',restoreName);
+  $('contributor-name').addEventListener('input',updatePreview);
+  $('join-cancel').addEventListener('click',()=>joinDialog.close());
+  let joining=false;
+  joinDialog.addEventListener('cancel',e=>{if(joining)e.preventDefault();});
+  sessionButton.addEventListener('click',()=>{
+    if(pendingInteractions.size||pendingWrites)return;
+    if(shared){shared.disconnect();shared=null;data=local;interactions=local.interactions;session='';allowTransitions=localAllowTransitions;updateTransitionControl();sessionButton.textContent='Join shared session';$('timeline').textContent='Browser-local session. Contributions are saved in this browser.';showStatus('● Browser-local session');refresh();return;}
+    $('join-error').textContent='';restoreName();joinDialog.showModal();$('workshop-choice').focus();
+  });
+  $('workshop-join-form').addEventListener('submit',async e=>{
+    e.preventDefault();if(joining)return;
+    const id=$('workshop-choice').value;
+    let name;
+    try{name=policy.validateName($('contributor-name').value);}catch(error){$('join-error').textContent=error.message;return;}
+    joining=true;sessionButton.disabled=true;
+    for(const control of $('workshop-join-form').querySelectorAll('input,select,button'))control.disabled=true;
+    $('join-error').textContent='Connecting…';
     try{
-      const {connectWorkshop}=await import('./firebase-collaboration.js');
-      const connection=await connectWorkshop(id,mergeRemote,err=>showStatus('Firestore: '+err.message,true));
-      shared=connection;session=id;sessionButton.textContent='Leave shared session';allowLinks=false;updateLinkControl();showStatus('● Shared session: '+id);
+      const {connectWorkshop}=await import('./firebase-collaboration.js?v=contributor-1');
+      let initial;
+      const connection=await connectWorkshop(id,remote=>{if(joining)initial=remote;else mergeRemote(remote);},err=>showStatus('Firestore: '+err.message,true),name);
+      shared=connection;session=id;
+      try{localStorage.setItem(nameKey(id),name);}catch{}
+      sessionButton.textContent='Leave shared session';allowLinks=false;updateLinkControl();
       allowTransitions=false;updateTransitionControl();
-      $('timeline').textContent='Shared session '+id+'. The six domains are fixed; contributions and connections synchronize between browsers. Existing entries are immutable. Preserve tools are future/admin features.';
-    }catch(err){showStatus('Connection failed: '+err.message,true);alert('Could not join the shared session: '+err.message+'\n\nPlease check the Firestore rules and Firebase configuration.');}
-    finally{sessionButton.disabled=false;refresh();}
-  }
-  sessionButton.addEventListener('click',join);
+      if(initial)mergeRemote(initial);
+      showStatus('Connected.');
+      $('timeline').textContent='Shared session '+config.workshops.find(w=>w.id===id).label+'. Contributions synchronize between browsers and remain immutable.';
+      joinDialog.close();
+    }catch(err){$('join-error').textContent='Could not join: '+err.message;showStatus('● Browser-local session');}
+    finally{joining=false;sessionButton.disabled=false;for(const control of $('workshop-join-form').querySelectorAll('input,select,button'))control.disabled=false;refresh();}
+  });
   $('idea-form').addEventListener('submit',async e=>{
     e.preventDefault();const type=$('kind').value,label=$('label').value.trim(),detail=$('detail').value.trim(),parent=$('parent').value;
+    if(pendingWrites)return;
     if(!label)return;
     if(!['condition','response'].includes(type))return alert('The six domains are fixed. Please select a contribution type.');
     if(type==='condition'&&!allowTransitions)return alert('New Transitions are off in this interface. Use Allow new Transitions to enable them locally.');
@@ -302,9 +349,10 @@ if (domainFilter !== 'all') {
       statusFilter='all';$('status-filter').value='all';selected=parent;
     }
     const button=e.currentTarget.querySelector('button');button.disabled=true;
+    const connection=shared;pendingWrites++;sessionButton.disabled=true;
     try{
-      if(shared){const id=await shared.addNode({type,label,detail,status:type==='condition'?$('new-status').value:undefined});
-        if(parent)await shared.addEdge(parent,id);
+      if(connection){const id=await connection.addNode({type,label,detail,status:type==='condition'?$('new-status').value:undefined});
+        if(parent)await connection.addEdge(parent,id);
         selected=id;refresh();
         showStatus('● Contribution added to '+session+'.');
       }else{
@@ -312,13 +360,14 @@ if (domainFilter !== 'all') {
         if(parent)local.edges.push({from:parent,to:id});selected=id;saveLocal();refresh();
       }
       $('label').value='';$('detail').value='';
-    }catch(err){alert('Contribution was not saved: '+err.message);}finally{button.disabled=false;}
+    }catch(err){alert('Contribution was not saved: '+err.message);}finally{button.disabled=false;pendingWrites--;sessionButton.disabled=pendingWrites>0||pendingInteractions.size>0;}
   });
   $('link').addEventListener('click',async()=>{
-  if(!allowLinks)return;
+  if(!allowLinks||pendingWrites)return;
     const from=$('source').value,to=$('target').value;if(from===to)return alert('Choose different nodes.');
     if(data.edges.some(e=>(e.from===from&&e.to===to)||(e.from===to&&e.to===from)))return alert('These nodes are already connected.');
-    try{if(shared)await shared.addEdge(from,to);else{local.edges.push({from,to,secondary:true});saveLocal();refresh();}}catch(err){alert('Connection was not saved: '+err.message);}
+    const connection=shared;pendingWrites++;sessionButton.disabled=true;
+    try{if(connection)await connection.addEdge(from,to);else{local.edges.push({from,to,secondary:true});saveLocal();refresh();}}catch(err){alert('Connection was not saved: '+err.message);}finally{pendingWrites--;sessionButton.disabled=pendingWrites>0||pendingInteractions.size>0;}
   });
   const modes=[['organic','Dynamic','Dynamic network'],['orbital','Orbital','Orbital network'],['structured','Hierarchy','Hierarchical interpretation'],['clustered','Clustered','Clustered interpretation']];
   const modeMap={organic:'organic',orbital:'orbital',structured:'dot',clustered:'sfdp'};

@@ -1,0 +1,16 @@
+{
+  "name": "epistemic-transitions",
+  "private": true,
+  "scripts": {
+    "rules:generate": "node scripts/generate-rules.cjs",
+    "rules:check": "node scripts/generate-rules.cjs --check",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-epistemic-tests \"node tests/firestore-rules.cjs\"",
+    "test:adapter": "node --experimental-vm-modules tests/adapter.cjs",
+    "test:identity-ui": "node tests/identity-ui.cjs"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "12.6.0",
+    "firebase-tools": "^15.38.1"
+  }
+}

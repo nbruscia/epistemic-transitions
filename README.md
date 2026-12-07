@@ -2,6 +2,8 @@
 
 A faculty workshop tool for mapping emerging directions in architectural education and research.
 
+For the contributor-identification update, question limits, test commands, and the required separate Firebase rules rollout, see [WORKSHOP-IDENTITY.md](WORKSHOP-IDENTITY.md).
+
 ## Current prototype
 
 The initial prototype includes:
