@@ -10,7 +10,16 @@
   ].map(([id,label,detail])=>({id,label,detail,type:'transformation'}));
   const inventory=window.EpistemicInventory||[];
   const fixedNodes=[...seed,...inventory];
-  const initialEdges=inventory.flatMap(n=>n.domains.map(domain=>({from:domain,to:n.id,seeded:true})));
+  
+const initialEdges = inventory.flatMap(n =>
+  n.domains.map((domain, index) => ({
+    from: domain,
+    to: n.id,
+    seeded: true,
+    domainSecondary: index > 0
+  }))
+);
+
   const fixedIds=new Set(fixedNodes.map(n=>n.id));
   // Retain the historical internal type for compatibility with existing workshop
   // exports and Firebase records. Only these six IDs are fixed domains.
