@@ -270,7 +270,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* Dynamic and Orbital */
 .d3-viewport .edge.domain-secondary.focus-linked {
-  stroke: #999999;
+  stroke: #000000;
   stroke-width: 1;
   stroke-dasharray: 4 4;
   opacity: 0.85;
@@ -278,14 +278,14 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* Hierarchy and Clustered */
 .graphviz-layer g.edge.domain-secondary.focus-linked path {
-  stroke: #999999;
+  stroke: #000000;
   stroke-width: 1px;
   stroke-dasharray: 4 4;
 }
 
 .graphviz-layer g.edge.domain-secondary.focus-linked polygon {
-  fill: #999999;
-  stroke: #999999;
+  fill: #000000;
+  stroke: #000000;
 }
 
 
@@ -301,4 +301,10 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .graphviz-layer g.node.transformation.secondary-domain-focus.focus-dim {
   opacity: 0.70;
 }
+
+/* Dynamic: lighten unrelated Domains when another node is selected */
+.d3-viewport:not(.orbital) .node.root.focus-dim:not(.secondary-domain-focus) {
+  opacity: 0.35;
+}
+
 
