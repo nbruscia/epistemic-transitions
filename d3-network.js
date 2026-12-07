@@ -106,10 +106,23 @@
       });
       this.nodesById=new Map(nodes.map(n=>[n.id,n]));
       if(changedMode)nodes.forEach(n=>{n.fx=null;n.fy=null;});
-      const edges=data.edges.filter(e=>this.nodesById.has(e.from)&&this.nodesById.has(e.to)).map(e=>({id:edgeKey(e),source:this.nodesById.get(e.from),target:this.nodesById.get(e.to),secondary:!!e.secondary}));
+     
+const edges = data.edges
+  .filter(e => this.nodesById.has(e.from) && this.nodesById.has(e.to))
+  .map(e => ({
+    id: edgeKey(e),
+    source: this.nodesById.get(e.from),
+    target: this.nodesById.get(e.to),
+    secondary: !!e.secondary,
+    domainSecondary: !!e.domainSecondary
+  }));
+
       const edgeSelection=this.linksLayer.selectAll('line.edge').data(edges,d=>d.id)
         .join(enter=>enter.append('line').attr('class','edge'),update=>update,exit=>exit.remove())
         .classed('secondary',d=>d.secondary)
+         
+         .classed('domain-secondary', d => d.domainSecondary)
+
         .classed('domain-transition',d=>{
           const types=[d.source,d.target].map(endpoint=>this.nodesById.get(endpoint.id||endpoint)?.type);
           return types.includes('transformation')&&types.includes('condition');
@@ -252,8 +265,10 @@
       const linked=new Set(id?[id]:[]);
       if(id)for(const edge of this.edgeSelection?.data()||[]){
         const from=edge.source?.id||edge.source,to=edge.target?.id||edge.target;
-        if(from===id)linked.add(to);
-        if(to===id)linked.add(from);
+
+if (from === id && !edge.domainSecondary) linked.add(to);
+if (to === id && !edge.domainSecondary) linked.add(from);
+
       }
       // Mark additional Transition relationships of the open Response cluster,
       // independently of each Transition's provisional status symbol.
