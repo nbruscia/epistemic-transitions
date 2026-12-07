@@ -95,9 +95,21 @@
       for(const edge of data.edges){
         if(ids.has(edge.from)&&ids.has(edge.to)&&edge.from!==edge.to){
           const action=data.nodes.some(n=>(n.id===edge.from||n.id===edge.to)&&n.type==='response');
-          const attrs=action?['color="'+actionColor+'"','penwidth="1.7"']:[];
+          
+const attrs = action
+  ? ['color="' + actionColor + '"', 'penwidth="1.7"']
+  : edge.domainSecondary
+    ? ['color="#b8b8b8"', 'style="dashed"', 'penwidth="1.0"']
+    : [];
+
           // Keep cross-links visible without letting them change ranks.
-          if(directed&&(edge.secondary||(action&&responseHomes.get(edge.to)!==edge.from)))attrs.push('constraint=false');
+        
+if (
+  directed &&
+  (edge.secondary || edge.domainSecondary ||
+    (action && responseHomes.get(edge.to) !== edge.from))
+) attrs.push('constraint=false');
+
           lines.push(`${quote(edge.from)} ${connector} ${quote(edge.to)}${attrs.length?' ['+attrs.join(', ')+']':''};`);
         }
       }
@@ -107,8 +119,10 @@
     select(id){
       const linked=new Set(id?[id]:[]);
       for(const edge of this.edges||[]){
-        if(edge.from===id)linked.add(edge.to);
-        if(edge.to===id)linked.add(edge.from);
+
+if (edge.from === id && !edge.domainSecondary) linked.add(edge.to);
+if (edge.to === id && !edge.domainSecondary) linked.add(edge.from);
+
       }
       this.layer.querySelectorAll('g.node').forEach(group=>{
         const title=group.querySelector('title');
@@ -119,6 +133,20 @@
       });
       this.layer.querySelectorAll('g.edge').forEach(group=>{
         const title=group.querySelector('title')?.textContent||'';
+        
+const secondaryEdges = new Set(
+  data.edges
+    .filter(e => e.domainSecondary)
+    .flatMap(e => [e.from + '->' + e.to, e.from + '--' + e.to])
+);
+
+this.layer.querySelectorAll('g.edge').forEach(group => {
+  group.classList.toggle(
+    'domain-secondary',
+    secondaryEdges.has(group.querySelector('title')?.textContent)
+  );
+});
+
         const touching=Boolean(id&&(title.startsWith(id+'->')||title.endsWith('->'+id)||title.startsWith(id+'--')||title.endsWith('--'+id)));
         group.classList.toggle('focus-linked',touching);
         group.classList.toggle('focus-dim',Boolean(id&&!touching));
