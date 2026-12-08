@@ -19,13 +19,13 @@ const config=require('../workshop-config.js'),policy=require('../interaction-pol
       });
     }
     await env.clearFirestore();
-    const first=await Promise.allSettled([submit(db,'Question one'),submit(otherTab,'Question two'),submit(db,'Question three')]);
-    assert.equal(first.filter(r=>r.status==='fulfilled').length,2);
-    const saved=await Promise.all([getDoc(ref(db,1)),getDoc(ref(db,2))]);
-    assert(saved.every(s=>s.exists()));assert.notEqual(saved[0].data().note,saved[1].data().note);
+    const first=await Promise.allSettled([submit(db,'Question one'),submit(otherTab,'Question two'),submit(db,'Question three'),submit(otherTab,'Question four')]);
+    assert.equal(first.filter(r=>r.status==='fulfilled').length,3);
+    const saved=await Promise.all([getDoc(ref(db,1)),getDoc(ref(db,2)),getDoc(ref(db,3))]);
+    assert(saved.every(s=>s.exists()));assert.equal(new Set(saved.map(s=>s.data().note)).size,3);
     assert(saved.every(s=>s.data().createdBy===uid&&s.data().contributorName==='NB'&&s.data().createdAt));
     await assertFails(setDoc(doc(db,base+'random-extra'),record('Bypass attempt')));
-    await assertFails(setDoc(ref(db,3),record('Third slot')));
+    await assertFails(setDoc(ref(db,4),record('Fourth slot')));
     await assertFails(setDoc(ref(db,1),record('Overwrite')));
     await assertFails(deleteDoc(ref(db,1)));
     await assertFails(setDoc(doc(db,base+'someone-else-question-'+nodeId),record('Impersonate')));
@@ -44,6 +44,9 @@ const config=require('../workshop-config.js'),policy=require('../interaction-pol
     await assertSucceeds(submit(db,'New second question'));
     assert.equal((await getDoc(ref(db,1))).data().contributorName,undefined);
     assert.equal((await getDoc(ref(db,1))).data().note,'Historical question');
+    const prior=await Promise.all([getDoc(ref(db,1)),getDoc(ref(db,2))]);
+    await assertSucceeds(submit(otherTab,'New third question'));
+    for(let i=0;i<2;i++)assert.deepEqual((await getDoc(ref(db,i+1))).data(),prior[i].data());
     await assert.rejects(submit(otherTab,'Too many after rejoin'));
     const newSession=doc(db,'workshops/faculty-workshop-01/interactions/'+policy.questionId(uid,nodeId,1));
     await assertSucceeds(setDoc(newSession,record('Separate session')));
@@ -80,6 +83,6 @@ const config=require('../workshop-config.js'),policy=require('../interaction-pol
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'workshops/pilot-2026-v2/nodes/optional-status')));
     await assertFails(setDoc(ref(db,1),{note:'Cannot revise legacy question',createdAt:serverTimestamp()},{merge:true}));
     console.log('PASS deployed-rule compatibility: optional status, implications, domain prohibition, field allowlists, UID/timestamps, name requirement, ID bounds, authenticated reads, immutable records/configuration.');
-    console.log('PASS Firestore emulator: concurrent limit, duplicate clicks/notes, immutable legacy first slot, one reinforce, attribution, sessions, denied third/arbitrary IDs/overwrites/deletes/impersonation.');
+    console.log('PASS Firestore emulator: concurrent limit, duplicate clicks/notes, immutable legacy first slot, one reinforce, attribution, sessions, denied fourth/arbitrary IDs/overwrites/deletes/impersonation.');
   }finally{await env.cleanup();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

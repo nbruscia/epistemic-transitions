@@ -30,23 +30,24 @@ const server=http.createServer((req,res)=>{
     await page.fill('#contributor-name',' <NB> ');assert((await page.locator('#join-preview').innerText()).includes('<NB>'));
     await page.click('#join-confirm');await page.getByRole('button',{name:'Leave shared session'}).waitFor();
     assert((await page.locator('header .status').innerText()).includes('Pilot / Testing · Contributor: <NB>'));
-    await page.click('#orbital');await selectNode('inventory-t01');assert((await question().innerText()).includes('1/2'));
+    await page.click('#orbital');await selectNode('inventory-t01');assert((await question().innerText()).includes('1/3'));
     assert((await page.locator('.question-note').innerText()).includes('Historical question'));
-    page.once('dialog',d=>d.accept('A second independent question'));await question().click();await page.waitForFunction(()=>document.querySelector('.reaction-actions button:last-child').disabled);
-    await page.waitForFunction(()=>document.querySelector('.reaction-actions button:last-child').textContent.includes('2/2'));
-    assert.equal(await page.locator('.question-note').count(),2);assert((await page.locator('.reaction-counts').innerText()).includes('2 questions'));
+    page.once('dialog',d=>d.accept('A second independent question'));await question().click();await page.waitForFunction(()=>document.querySelector('.reaction-actions button:last-child').textContent.includes('2/3'));
+    assert(!(await question().isDisabled()));page.once('dialog',d=>d.accept('A third independent question'));await question().click();
+    await page.waitForFunction(()=>document.querySelector('.reaction-actions button:last-child').textContent.includes('3/3'));
+    assert.equal(await page.locator('.question-note').count(),3);assert((await page.locator('.reaction-counts').innerText()).includes('3 questions'));
     await page.getByRole('button',{name:'Reinforce',exact:true}).click();await page.getByRole('button',{name:'Reinforced ✓'}).waitFor();assert(await page.getByRole('button',{name:'Reinforced ✓'}).isDisabled());
     const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('test-session:pilot-2026-v2')));
-    assert.equal(stored.interactions.filter(i=>i.kind==='question').length,2);assert.equal(stored.interactions[0].contributorName,undefined);assert.equal(stored.interactions[1].contributorName,'<NB>');
+    assert.equal(stored.interactions.filter(i=>i.kind==='question').length,3);assert.equal(stored.interactions[0].contributorName,undefined);assert.equal(stored.interactions[1].contributorName,'<NB>');
     await page.getByRole('button',{name:'Leave shared session'}).click();await open();assert.equal(await page.locator('#contributor-name').inputValue(),'<NB>');
-    await page.selectOption('#workshop-choice','faculty-workshop-01');assert.equal(await page.locator('#contributor-name').inputValue(),'');await page.fill('#contributor-name','AB');await page.click('#join-confirm');await page.getByRole('button',{name:'Leave shared session'}).waitFor();await selectNode('inventory-t01');assert((await question().innerText()).includes('0/2'));
-    page.once('dialog',d=>d.accept('New session question'));await question().click();await page.waitForFunction(()=>document.querySelector('.reaction-actions button:last-child').textContent.includes('1/2'));
-    await page.reload();await open();await page.selectOption('#workshop-choice','pilot-2026-v2');assert.equal(await page.locator('#contributor-name').inputValue(),'<NB>');await page.click('#join-confirm');await page.getByRole('button',{name:'Leave shared session'}).waitFor();await page.click('#orbital');await selectNode('inventory-t01');assert((await question().innerText()).includes('2/2'));assert(await question().isDisabled());
+    await page.selectOption('#workshop-choice','faculty-workshop-01');assert.equal(await page.locator('#contributor-name').inputValue(),'');await page.fill('#contributor-name','AB');await page.click('#join-confirm');await page.getByRole('button',{name:'Leave shared session'}).waitFor();await selectNode('inventory-t01');assert((await question().innerText()).includes('0/3'));
+    page.once('dialog',d=>d.accept('New session question'));await question().click();await page.waitForFunction(()=>document.querySelector('.reaction-actions button:last-child').textContent.includes('1/3'));
+    await page.reload();await open();await page.selectOption('#workshop-choice','pilot-2026-v2');assert.equal(await page.locator('#contributor-name').inputValue(),'<NB>');await page.click('#join-confirm');await page.getByRole('button',{name:'Leave shared session'}).waitFor();await page.click('#orbital');await selectNode('inventory-t01');assert((await question().innerText()).includes('3/3'));assert(await question().isDisabled());
     // Existing modes and filters, including the user's recent Domain filter.
     for(const id of ['organic','orbital','structured','clustered']){await page.click('#'+id);if(['structured','clustered'].includes(id))await page.waitForSelector('.graphviz-layer svg');else await page.waitForSelector('.d3-nodes .node');}
     await page.selectOption('#domain-filter','t1');await page.selectOption('#status-filter','observed');await page.selectOption('#domain-filter','all');await page.selectOption('#status-filter','all');
     await page.getByRole('button',{name:'Leave shared session'}).click();await page.evaluate(()=>window.failJoin=true);await open();await page.click('#join-confirm');await page.waitForFunction(()=>document.getElementById('join-error').textContent.includes('Test connection failure'));await page.click('#join-cancel');assert((await page.locator('header .status').innerText()).includes('Browser-local'));
     await page.setViewportSize({width:390,height:844});await open();const rect=await page.locator('.workshop-dialog').boundingBox();assert(rect.x>=0&&rect.x+rect.width<=390);await page.screenshot({path:require('node:os').tmpdir()+'/workshop-join.png'});
-    assert.deepEqual(errors,[]);console.log('PASS join UI: validation, confirmation, names per session, persistent display, legacy 1/2 + separate second question, 2/2 disable, reinforce, refresh/rejoin, isolation, failure recovery, four views, Domain/status filters, mobile dialog.');
+    assert.deepEqual(errors,[]);console.log('PASS join UI: validation, confirmation, names per session, persistent display, legacy 1/3 + separate second and third questions, 3/3 disable, reinforce, refresh/rejoin, isolation, failure recovery, four views, Domain/status filters, mobile dialog.');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

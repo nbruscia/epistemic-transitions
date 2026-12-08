@@ -28,7 +28,9 @@ async function load(file){
   const first=await session.addInteraction({kind:'question',nodeId:'inventory-t01',note:'First question'});
   const second=await session.addInteraction({kind:'question',nodeId:'inventory-t01',note:'Second question'});
   assert.notEqual(first,second);assert.equal(remote.interactions.length,2);
-  await assert.rejects(session.addInteraction({kind:'question',nodeId:'inventory-t01',note:'Third question'}));
+  const third=await session.addInteraction({kind:'question',nodeId:'inventory-t01',note:'Third question'});
+  assert.equal(new Set([first,second,third]).size,3);assert.equal(remote.interactions.length,3);
+  await assert.rejects(session.addInteraction({kind:'question',nodeId:'inventory-t01',note:'Fourth question'}));
   await session.addInteraction({kind:'reinforce',nodeId:'inventory-t01'});
   await assert.rejects(session.addInteraction({kind:'reinforce',nodeId:'inventory-t01'}));
   for(const record of records.values()){assert.equal(record.createdBy,'stable-uid');assert.equal(record.contributorName,'NB');assert(record.createdAt);}

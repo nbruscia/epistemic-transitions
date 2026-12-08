@@ -52,10 +52,16 @@ service cloud.firestore {
             && d.note == d.note.trim()
             && (
             (interactionId == questionId(d.nodeId, 1)
-              && differentQuestion(d.nodeId, 2, d.note)) ||
+              && differentQuestion(d.nodeId, 2, d.note)
+              && differentQuestion(d.nodeId, 3, d.note)) ||
             (interactionId == questionId(d.nodeId, 2)
               && exists(questionPath(d.nodeId, 1))
-              && differentQuestion(d.nodeId, 1, d.note))
+              && differentQuestion(d.nodeId, 1, d.note)
+              && differentQuestion(d.nodeId, 3, d.note)) ||
+            (interactionId == questionId(d.nodeId, 3)
+              && exists(questionPath(d.nodeId, 2))
+              && differentQuestion(d.nodeId, 1, d.note)
+              && differentQuestion(d.nodeId, 2, d.note))
             );
         }
         allow create: if attributed(request.resource.data)
