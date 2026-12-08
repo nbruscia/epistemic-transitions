@@ -8,7 +8,7 @@
       {id:'faculty-workshop-02',label:'Faculty Workshop 02'}
     ]),
     // After changing this value, regenerate and deploy the Firestore rules.
-    questionLimit:2,
+    questionLimit:3,
     contributorNameLimit:40
   });
   if(typeof module!=='undefined')module.exports=config;

@@ -61,7 +61,7 @@ const server=http.createServer((req,res)=>{
     }
     report.lastReadback=value;throw Error('Saved records were not observed within the verification window.');
   }
-  async function ask(note,count){page.once('dialog',d=>d.accept(note));await page.getByRole('button',{name:/Question \/ Qualify/}).click();await page.waitForFunction(count=>document.querySelector('.reaction-actions button:last-child').textContent.includes(count+'/2'),count);}
+  async function ask(note,count){page.once('dialog',d=>d.accept(note));await page.getByRole('button',{name:/Question \/ Qualify/}).click();await page.waitForFunction(count=>document.querySelector('.reaction-actions button:last-child').textContent.includes(count+'/3'),count);}
   try{
     await page.goto(url);await page.getByRole('button',{name:'Join shared session',exact:true}).click();
     await page.fill('#contributor-name','   ');await page.click('#join-confirm');assert((await page.locator('#join-error').innerText()).includes('Enter a name'));await page.click('#join-cancel');
@@ -71,22 +71,22 @@ const server=http.createServer((req,res)=>{
     await page.selectOption('#kind','response');await page.selectOption('#parent','inventory-t01');await page.fill('#label','QA response '+run);await page.fill('#detail','Dedicated verification record; not a faculty contribution.');await page.locator('#idea-form button').click();
     await page.waitForFunction(()=>document.querySelector('#label').value==='');
     const response=(await records(page)).nodes.find(n=>n.label==='QA response '+run);assert(response);report.responseId=response.id;
-    await selectNode(response.id);await ask('QA first independent question '+run,1);await ask('QA second independent question '+run,2);
-    assert(await page.getByRole('button',{name:/Question \/ Qualify/}).isDisabled());assert.equal(await page.locator('.question-note').count(),2);
+    await selectNode(response.id);await ask('QA first independent question '+run,1);await ask('QA second independent question '+run,2);await ask('QA third independent question '+run,3);
+    assert(await page.getByRole('button',{name:/Question \/ Qualify/}).isDisabled());assert.equal(await page.locator('.question-note').count(),3);
     await page.getByRole('button',{name:'Reinforce',exact:true}).click();await page.getByRole('button',{name:'Reinforced ✓'}).waitFor();assert(await page.getByRole('button',{name:'Reinforced ✓'}).isDisabled());
     await page.locator('#allow-transitions').check();await page.selectOption('#kind','condition');await page.fill('#label','QA transition '+run);await page.fill('#detail','Dedicated verification record.');await page.locator('#idea-form button').click();await page.waitForFunction(()=>document.querySelector('#label').value==='');
     const transition=(await records(page)).nodes.find(n=>n.label==='QA transition '+run);assert(transition);report.transitionId=transition.id;
     await page.locator('#allow-links').check();await page.selectOption('#source','inventory-t02');await page.selectOption('#target',response.id);await page.click('#link');
     await page.waitForFunction(()=>!document.querySelector('.tools > button').disabled);
-    const before=await observedRecords(r=>r.nodes.length===2&&r.edges.length===3&&r.interactions.length===3);for(const r of [...before.nodes,...before.edges,...before.interactions]){assert.equal(r.createdBy,uid);assert.equal(r.contributorName,name);assert(Number.isFinite(r.createdAt)&&r.createdAt>0);}
-    assert.equal(before.nodes.length,2);assert.equal(before.edges.length,3);assert.equal(before.interactions.length,3);
-    mark('Live attribution on Transition, Response, links, two separate questions, and one reinforcement');
+    const before=await observedRecords(r=>r.nodes.length===2&&r.edges.length===3&&r.interactions.length===4);for(const r of [...before.nodes,...before.edges,...before.interactions]){assert.equal(r.createdBy,uid);assert.equal(r.contributorName,name);assert(Number.isFinite(r.createdAt)&&r.createdAt>0);}
+    assert.equal(before.nodes.length,2);assert.equal(before.edges.length,3);assert.equal(before.interactions.length,4);
+    mark('Live attribution on Transition, Response, links, three separate questions, and one reinforcement');
     // Probe server permissions directly, bypassing the interface.
     const denials=await page.evaluate(async({session,nodeId,name})=>{
       const {f,db,uid}=qa,base=['workshops',session,'interactions'];
       const record=()=>({nodeId,kind:'question',note:'QA prohibited write',createdBy:uid,contributorName:name,createdAt:f.serverTimestamp()});
       const attempts=[
-        ['third-slot',()=>f.setDoc(f.doc(db,...base,uid+'-question-'+nodeId+'-q3'),record())],
+        ['fourth-slot',()=>f.setDoc(f.doc(db,...base,uid+'-question-'+nodeId+'-q4'),record())],
         ['arbitrary-id',()=>f.setDoc(f.doc(db,...base,'qa-arbitrary-'+uid),record())],
         ['overwrite-question',()=>f.setDoc(f.doc(db,...base,uid+'-question-'+nodeId),record())],
         ['duplicate-reinforce',()=>f.setDoc(f.doc(db,...base,uid+'-reinforce-'+nodeId),{...record(),kind:'reinforce',note:''})],
@@ -95,16 +95,16 @@ const server=http.createServer((req,res)=>{
       ];
       const results=[];for(const [label,fn] of attempts){try{await fn();results.push({label,code:'UNEXPECTED_SUCCESS'});}catch(e){results.push({label,code:e.code});}}return results;
     },{session,nodeId:response.id,name});
-    assert(denials.every(r=>r.code==='permission-denied'),JSON.stringify(denials));assert.deepEqual(await records(page),before);report.denials=denials;mark('Deployed rules reject third/arbitrary questions, overwrites, second reinforcement, missing attribution, and forged UID');
+    assert(denials.every(r=>r.code==='permission-denied'),JSON.stringify(denials));assert.deepEqual(await records(page),before);report.denials=denials;mark('Deployed rules reject fourth/arbitrary questions, overwrites, second reinforcement, missing attribution, and forged UID');
     await page.reload();await join(page);assert.equal(await sdk(page),uid);await page.click('#orbital');await selectNode('inventory-t01');await selectNode(response.id);
-    assert((await page.getByRole('button',{name:/Question \/ Qualify/}).innerText()).includes('2/2'));assert(await page.getByRole('button',{name:/Question \/ Qualify/}).isDisabled());assert.deepEqual(await records(page),before);mark('Reload/rejoin retains UID, original records, attribution, and 2/2 limit');
+    assert((await page.getByRole('button',{name:/Question \/ Qualify/}).innerText()).includes('3/3'));assert(await page.getByRole('button',{name:/Question \/ Qualify/}).isDisabled());assert.deepEqual(await records(page),before);mark('Reload/rejoin retains UID, original records, attribution, and 3/3 limit');
     const tab=await context.newPage();tab.setDefaultTimeout(45000);await tab.goto(url);await join(tab);assert.equal(await sdk(tab),uid);
     // Actual adapter transactions from two tabs sharing one Firebase UID.
     for(const p of [page,tab])await p.evaluate(async({session,name})=>{const m=await import('./firebase-collaboration.js?v=contributor-1');window.qaConnection=await m.connectWorkshop(session,()=>{},()=>{},name);},{session,name});
     const attempt=(p,note,nodeId)=>p.evaluate(async({note,nodeId})=>{try{await qaConnection.addInteraction({kind:'question',nodeId,note});return 'saved';}catch(e){return e.message;}},{note,nodeId});
-    const race=await Promise.all([attempt(page,'QA race A '+run,'inventory-t02'),attempt(tab,'QA race B '+run,'inventory-t02')]);assert.deepEqual(race,['saved','saved']);assert.notEqual(await attempt(tab,'QA excess '+run,'inventory-t02'),'saved');
+    const race=await Promise.all([attempt(page,'QA race A '+run,'inventory-t02'),attempt(tab,'QA race B '+run,'inventory-t02')]);assert.deepEqual(race,['saved','saved']);assert.equal(await attempt(page,'QA race C '+run,'inventory-t02'),'saved');assert.notEqual(await attempt(tab,'QA excess '+run,'inventory-t02'),'saved');
     const duplicate=await Promise.all([attempt(page,'QA identical '+run,'inventory-t03'),attempt(tab,'QA identical '+run,'inventory-t03')]);assert.equal(duplicate.filter(r=>r==='saved').length,1);
-    const raced=await observedRecords(r=>r.interactions.filter(i=>i.nodeId==='inventory-t02').length===2&&r.interactions.filter(i=>i.nodeId==='inventory-t03').length===1);mark('Live multi-tab transaction races: two distinct submissions retained; excess and duplicate submissions blocked');
+    const raced=await observedRecords(r=>r.interactions.filter(i=>i.nodeId==='inventory-t02').length===3&&r.interactions.filter(i=>i.nodeId==='inventory-t03').length===1);mark('Live multi-tab transaction races: three distinct submissions retained; excess and duplicate submissions blocked');
     await page.evaluate(()=>qaConnection.disconnect());await tab.close();
     await page.getByRole('button',{name:'Leave shared session'}).click();assert((await page.locator('header .status').innerText()).includes('Browser-local'));await join(page,secondSession);assert.equal(await sdk(page),uid);assert.deepEqual(await records(page,secondSession),{nodes:[],edges:[],interactions:[]});mark('Leaving restores local view; another dedicated session remains separate and empty');
     await page.getByRole('button',{name:'Leave shared session'}).click();await join(page);assert.deepEqual(await records(page),raced);
